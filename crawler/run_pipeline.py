@@ -36,7 +36,11 @@ CRAWLER = os.path.join(ROOT, "crawler")
 LOGDIR = os.path.join(ROOT, "logs")
 
 # 人工复核结果作为稳定输入：存在则每次全量重跑自动回灌（否则会被 entities 步骤重新生成而丢失）
-DECISIONS = os.path.join(ROOT, "data", "staging", "entities", "review_queue_decisions.csv")
+DECISIONS_CANDIDATES = [
+    os.path.join(ROOT, "data", "staging", "entities", "review_queue_decisions.csv"),
+    os.path.join(ROOT, "docs", "review_queue_decisions.csv"),  # 随仓库提交的副本，保证换机可复现
+]
+DECISIONS = next((p for p in DECISIONS_CANDIDATES if os.path.isfile(p)), DECISIONS_CANDIDATES[0])
 ENTITIES_CMD = ["movie_entities.py"] + (["--apply-review", DECISIONS] if os.path.isfile(DECISIONS) else [])
 
 STEPS = [
@@ -44,6 +48,8 @@ STEPS = [
     ("classify", ["classify_products.py", "--rules", os.path.join(ROOT, "design", "产品分类规则_v0.4.json")]),
     ("entities", ENTITIES_CMD),
     ("persons", ["person_entities.py"]),
+    # 先落一次目标层：评论级血缘断言要读 target.db 的 review 表，顺序不能反
+    ("target0", ["build_target_db.py"]),
     ("lineage", ["build_field_assertions.py"]),
     ("target1", ["build_target_db.py"]),
     ("release", ["release_dates.py"]),

@@ -129,9 +129,11 @@ def main(argv=None) -> int:
         return 0
 
     os.makedirs(LOGS, exist_ok=True)
-    for p in (STOP, PAUSE):
-        if os.path.isfile(p) and p.endswith("STOP"):
-            os.remove(p)
+    # 不在启动时删除 STOP：停止标记必须持续生效，否则守护进程重启会让采集复活。
+    # 需要恢复采集时，由人显式删除 data/crawler/STOP。
+    if os.path.isfile(STOP):
+        print("STOP found at startup -> exit")
+        return 0
 
     if args.initial_cooldown_min > 0:
         end = time.time() + args.initial_cooldown_min * 60

@@ -1,0 +1,121 @@
+asin_a,asin_b,title_a,title_b,title_ratio,cast_jaccard,runtime_delta,year_a,year_b,confidence,human_decision(accept/reject)
+764004603,6305004218,Krakatoa-East of Java,Krakatoa East of Java [VHS],0.833,0,,,,0.55,accept
+076783254X,783236352,Shadow of Doubt,Shadow of a Doubt,0.938,0,,,,0.58,reject
+780617533,B001K98MH8,Shine,Shine [DVD],0.625,0,,,,0.49,accept
+780622561,078062467X,Wag the Dog (New Line Platinum Series) (1997),Wag the Dog,0.393,0,,1997,,0.42,reject
+780625536,6305503168,The Borrowers [VHS],The Borrowers [VHS],1,0,,,,0.6,accept
+783216084,B00004TBUI,Jaws,Jaws [VHS],0.571,0,,,,0.47,accept
+790715112,B00004RO17,Unforgiven [VHS],Unforgiven [VHS],1,0,,,,0.6,accept
+790736241,B00004CX8A,Contact (Widescreen Edition) [VHS],Contact,0.341,0,,,,0.4,accept
+790736241,B002GHHHKQ,Contact (Widescreen Edition) [VHS],Contact (Keepcase),0.5,0,,,,0.45,accept
+790743507,B0045HCJR6,Singin' in the Rain [VHS],Singin' in the Rain,0.864,0,,,,0.56,accept
+1567301592,6304585411,Underground [VHS],Underground,0.786,0,,,,0.54,accept
+5554301509,B0000505HG,Spartacus [VHS],Spartacus,0.75,0,,,,0.52,accept
+630012861X,630458797X,Street Fight (Coonskin / Bustin' Out) [VHS],Street Fight (aka &#34;Coonskin&#34;),0.575,0,,,,0.47,accept
+6300159043,6301682939,Things to Come [VHS],Times to Come [VHS],0.872,0,,,,0.56,accept
+6300181251,B0062GWQ4Y,Psycho (1960),Psycho,0.632,0,,1960,,0.49,accept
+6300216446,B0000648YY,Bad Company,Bad Company [DVD],0.786,0,,,,0.54,accept
+6300216446,B00006LPK4,Bad Company,Bad Company [VHS],0.786,0,,,,0.54,accept
+6300251098,B00004CJHX,A Man Called Horse [VHS],A Man Called Horse [VHS],1,0,,,,0.6,accept
+6300271498,B00004CIH6,Chariots of Fire,Chariots of Fire [VHS],0.842,0,,,,0.55,accept
+6300271498,B000053GWK,Chariots of Fire,Chariots of Fire [VHS],0.842,0,,,,0.55,accept
+630132434X,B005ETANC2,Tarantula [VHS],Tarantula,0.75,0,,,,0.52,accept
+630139481X,B00008LDNY,The Mark of Zorro [VHS],The Mark of Zorro,0.85,0,,,,0.55,accept
+6301661095,6301661117,History of the 20th Century 1: 1900-1909,History of the 20th Century 3: 1920-1929,0.925,1,,,,0.58,accept
+6301906942,B00008T66U,Casper the Friendly Ghost [VHS],Casper the Friendly Ghost [VHS],1,0,,,,0.6,accept
+6301966996,B0024F08GK,Road House,Road House (Two-Disc Blu-ray/DVD Combo in Blu-ray Packaging),0.286,0,,,,0.39,accept
+6301967860,B00004CLEG,The Big Store VHS,The Big Store [VHS],0.944,0,,,,0.58,accept
+6301976789,B0006B938S,King of the Cowboys,King Of The Cowboys (UK PAL Region 0),0.679,0,,,,0.5,accept
+6302098505,B00004CJV6,Ring of Bright Water [VHS],Ring of Bright Water [VHS],1,0,,,,0.6,accept
+6302176778,B00008AORH,Cyrano De Bergerac [VHS],Cyrano de Bergerac (Broadway Theatre Archive),0.58,0,,,,0.47,accept
+6302176778,B0000D1FFU,Cyrano De Bergerac [VHS],Cyrano de Bergerac,0.857,0,,,,0.56,accept
+6302238269,6303341012,After the Promise [VHS],After the Promise [VHS],1,0,,,,0.6,accept
+6302540097,B002TLRG50,Alice VHS,Alice,0.714,0,,,,0.51,accept
+6302638798,B00004RYSA,Beyond JFK: Question of Conspiracy VHS,Beyond 'JFK': The Question of Conspiracy,0.872,0,,,,0.56,accept
+6302666767,B000E8LQV0,The Whispering Shadow [VHS],The Whispering Shadow,0.875,0,,,,0.56,accept
+6303073573,B00005AQMJ,And the Band Played On [VHS],And The Band Played On (DVD),0.857,0,,,,0.56,accept
+6303073581,B00005AQMJ,And the Band Played on,And The Band Played On (DVD),0.88,0,,,,0.56,accept
+6303139116,B00005B8VM,Narrow Margin,The Narrow Margin,0.867,0,,,,0.56,accept
+6303471188,B00005LDD9,Metropolis [VHS],Metropolis,0.769,0,,,,0.53,accept
+6303592589,6304877501,The Toxic Avenger [VHS],The Toxic Avenger (Part II),0.72,0,,,,0.52,accept
+6303935249,B00005B7BI,Joe Louis Story [VHS],Joe Louis Story [VHS],1,0,,,,0.6,accept
+6304092350,B001B2U1B4,Proteus,Proteus,1,0,,,,0.6,accept
+6304457391,B000006FVE,Seven Days in May,Seven Days in May,1,0,,,,0.6,accept
+6304465440,6305502811,Bail Out [VHS],Bail Out VHS,0.923,0,,,,0.58,accept
+6304465440,B005G52H8M,Bail Out [VHS],Bail Out,0.727,0,,,,0.52,accept
+6304779607,B005R5DX2A,Cobra,Cobra,1,0,17,,,0.6,accept
+6304789580,B000S0SY78,Buffy the Vampire Slayer,Buffy the Vampire Slayer,1,0,,,,0.6,accept
+6304801327,B00004RUAY,Courage Under Fire [VHS],Courage Under Fire [VHS],1,0,,,,0.6,accept
+6304801327,B00004RVG7,Courage Under Fire [VHS],Courage Under Fire VHS,0.957,0,,,,0.59,accept
+6305034400,B000056IUY,The Graduate VHS,The Graduate (Die Reifeprufung) [Region 2],0.448,0,,,,0.43,accept
+6305035261,B003XF1VOI,White Zombie,White Zombie,1,0,,,,0.6,accept
+6305182493,B00008LDNY,The Mask of Zorro,The Mark of Zorro,0.941,0,,,,0.58,accept
+6305268800,B004XVMCR6,Switchblade Sisters,Switchblade Sisters,1,0,,,,0.6,accept
+630530873X,B0009S4J3C,The Pink Panther,MGM The Pink Panther,0.889,0.4,0,,,0.57,accept
+6305503273,B000006NV1,Chino [VHS],Chino [VHS],1,1,,,,0.8,accept
+630550508X,B000W929NK,God's Gun [VHS],God's Gun (1978),0.645,0,,,1978,0.49,accept
+B000005SNJ,B00009XW7Z,Tosca [VHS],Tosca,0.625,0,,,,0.49,accept
+B00000F4ZY,B00005YVUF,A Knight's Tale (Special Edition),A Knight's Tale,0.625,0,,,,0.49,accept
+B00000G000,B0000372I2,THE WINSLOW BOY,The Winslow Boy [VHS],0.833,0,,,,0.55,accept
+B00000I7Q3,B000056JQF,Antz,Antz,1,0,,,,0.6,accept
+B00000IO4G,B002CLBJUK,Enemy of the State,Enemy of the State ( + Digital Copy),0.667,0,,,,0.5,accept
+B00000IQV8,B0062GWQ4Y,Psycho (1998),Psycho,0.632,0,,1998,,0.49,accept
+B00000JYX4,B00005MM9D,Franklin - Franklin's Christmas Gift VHS,Franklin - Franklin's Magic Christmas VHS,0.864,1,,,,0.56,accept
+B00004CICO,B00006LA7P,The Bourne Identity [VHS],The Bourne Identity [Region 2],0.8,0,,,,0.54,accept
+B00004CIH6,B000053GWK,Chariots of Fire [VHS],Chariots of Fire [VHS],1,0,,,,0.6,accept
+B00004CJ5C,B000E1MXV4,The Goonies [VHS],The Goonies,0.786,0,,,,0.54,accept
+B00004CJM0,B00004RLRR,The Naked Gun: From the Files of Police Squad! [VHS],The Naked Gun: From the Files of Police Squad! [VHS],1,0,,,,0.6,accept
+B00004CK7A,B000O59AH0,Trading Places,Trading Places (Special Collector's Edition),0.483,0,,,,0.44,accept
+B00004CMCQ,B000065MYH,Tora! Tora! Tora! [VHS],Tora! Tora! Tora! [VHS],1,0,,,,0.6,accept
+B00004CZKA,B0000D1EYR,Vengeance Valley [VHS],Vengeance Valley,0.842,0,,,,0.55,accept
+B00004CZV7,B00007L3SA,Made for Each Other,Made for Each Other,1,0,,,,0.6,accept
+B00004R65F,B00004VYHD,55 Days at Peking (Import PAL) [VHS],55 Days at Peking,0.642,0,,,,0.49,accept
+B00004R6C3,B00004VY13,The Thing [VHS],The Thing,0.75,0,,,,0.52,accept
+B00004RERO,B000TM1CM4,The Slipper and the Rose [VHS],The Slipper and the Rose,0.889,0,,,,0.57,accept
+B00004RF98,B0045HCJR6,Singin' in the Rain,Singin' in the Rain,1,0,,,,0.6,accept
+B00004RO17,B003AWRMCE,Unforgiven [VHS],Unforgiven (DVD),0.75,0,,,,0.52,accept
+B00004RSAS,B00004TL8J,Drop Zone [VHS],Drop Zone,0.75,0,,,,0.52,accept
+B00004RUAY,B00004RVG7,Courage Under Fire [VHS],Courage Under Fire VHS,0.957,0,,,,0.59,accept
+B00004RWQR,B00005Y6ZK,The Little Mermaid [VHS],The Little Mermaid [DVD],0.917,0,,,,0.57,accept
+B00004RYF5,B000HCPS94,The Break Up,The Break-Up [DVD],0.733,0,,,,0.52,accept
+B00004TJTS,B000056IGD,My Dog Skip [DVD],My Dog Skip [VHS],0.882,0,,,,0.56,accept
+B00004U2NV,B0002V7O60,Whatever Happened to Aunt Alice? VHS,What Ever Happened to Aunt Alice? [DVD],0.907,0,,,,0.57,accept
+B00004UF09,B002DMJMDO,Varsity Blues [VHS],Varsity Blues (Deluxe Edition) [Blu-ray],0.542,0,,,,0.46,accept
+B0000505FM,B00007ELEG,Jack the Ripper (Special Edition) [Region 2],Jack the Ripper,0.508,0,,,,0.45,accept
+B0000505FM,B000163SAC,Jack the Ripper (Special Edition) [Region 2],"Jack The Ripper [ NON-USA FORMAT, PAL, Reg.2 Import - United Kingdom ]",0.509,0,,,,0.45,accept
+B0000509C1,B000UGBOT0,Manhunter (Limited Edition),Manhunter,0.5,0,,,,0.45,accept
+B000056IG9,B000056IGA,Sword of Honour [VHS],Sword of Honour,0.833,0,,,,0.55,accept
+B000056IG9,B000GYI3D6,Sword of Honour [VHS],Sword of Honour,0.833,0,,,,0.55,accept
+B000056IGA,B000GYI3D6,Sword of Honour,Sword of Honour,1,0,,,,0.6,accept
+B000056IGC,B00008WQ7X,Poirot [VHS],Poirot,0.667,0,,,,0.5,accept
+B00005B0HN,B0006J28L4,Malcolm X [VHS],MALCOLM X:SPECIAL EDITION (2-DISC) (DVD),0.4,0,,,,0.42,accept
+B00005B1YJ,B0000D1EYR,Vengeance Valley [DVD],Vengeance Valley,0.842,0,,,,0.55,accept
+B00005BGOQ,B00005LDCW,Santa Fe Trail [VHS],Santa Fe Trail,0.824,0,,,,0.55,accept
+B00005JKJY,B000069I2B,National Lampoon's Van Wilder (R-Rated Edition) [VHS],National Lampoon's Van Wilder [VHS],0.795,0,,,,0.54,accept
+B00005K266,B000QXDCLU,Marked for Death [Region 2],Marked for Death,0.744,0,,,,0.52,accept
+B00005LC1A,B00005LC1B,The Human Face VHS,The Human Face [DVD],0.842,0,,,,0.55,accept
+B00005MM5Z,B00005QJIN,Gunmen,Gunmen [DVD],0.667,0,,,,0.5,accept
+B00005NKUK,B00005Q5A1,Ginger Snaps [VHS],Ginger Snaps,0.8,0,,,,0.54,accept
+B00005NOM3,B00007AJKS,Quills,Quills [VHS],0.667,0,,,,0.5,accept
+B00005T7I3,B00005T7I5,Three Men And A Little Lady,Three Men & A Little Lady,0.923,1,,,,0.58,accept
+B00005V4XU,B00006CY76,Original Sin (R Rated Version) [DVD],Original Sin [VHS],0.593,0,,,,0.48,accept
+B0000633M0,B000065U4D,Black Hawk Down,Black Hawk Down,1,0,,,,0.6,accept
+B0000648YY,B00006LPK4,Bad Company [DVD],Bad Company [VHS],0.882,0,,,,0.56,accept
+B000066CUT,B0002DXODU,Will & Grace [VHS],Will & Grace,0.8,0,,,,0.54,accept
+B00006L94V,B00008T3RV,Carolina Skeletons [VHS],Carolina Skeletons VHS,0.957,0,,,,0.59,accept
+B00006L94V,B0000A02VO,Carolina Skeletons [VHS],Carolina Skeletons [DVD],0.917,0,,,,0.57,accept
+B00006L94V,B000ERVK8U,Carolina Skeletons [VHS],Carolina Skeletons [DVD],0.917,0,,,,0.57,accept
+B00007KFNN,B0009UUMRM,Devdas,Devdas,1,0,,,,0.6,accept
+B000083C6L,B000083C6N,Strawberry Shortcake - Meet Strawberry Shortcake,Strawberry Shortcake - Meet Strawberry Shortcake [VHS],0.941,0,,,,0.58,accept
+B000089A07,B00008AOWA,Red Dragon,Red Dragon [VHS],0.769,0,,,,0.53,accept
+B00008T7AJ,B00009YXHG,The Lair of the White Worm [VHS],The Lair Of The White Worm,0.897,0,,,,0.57,accept
+B00009PY46,B000MMMTGE,The Dick Van Dyke Show [DVD],Dick Van Dyke Show [DVD],0.923,0.2,15,,,0.58,accept
+B0000C6658,B008E70EKC,Safe,Safe [Blu-ray + Digital Copy],0.242,0,,,,0.37,accept
+B0002GX9IW,B001BTZVEO,The Day After Tomorrow [Region 2],The Day After Tomorrow (+ Digital Copy),0.722,0,,,,0.52,accept
+B000A2GFC0,B000A2GFDE,Standard Deviants: Differential Equations Module 1 - The Basics,Standard Deviants: Differential Equations Module 6 - More =,0.885,1,0,,,0.57,accept
+B000ELJ3F8,B000ELJ3FI,Pain Relief Using Your Unconscious Mind A Subliminal Program (plus bonus subliminal audio cd),Stop Smoking Using Your Unconscious Mind A Subliminal Program (plus bonus subliminal audio CD) [DVD],0.881,1,0,,,0.56,accept
+B000EX60AW,B000HEZEUU,Campfire,Campfire,1,0,,,,0.6,accept
+B000PC72OA,B001NFNQIY,Creature from The Haunted Sea (1961),Creature from the Haunted Sea (1961),1,0.667,19,1961,1961,0.6,accept
+B00177YA24,B002G1WPJU,Comedy 3-Pack [DVD],Comedy 3-Pack (Office Space / Super Troopers / My Cousin Vinny),0.366,0,,,,0.41,accept
+B00359FGAW,B0036B8TT4,"Abstract B (PAL Version for Europe, Australia, ...)","Abstract D (PAL Version for Europe, Australia, ...)",0.98,0,4,,,0.59,accept
+B003IB0FUS,B007CO5E30,Jersey Shore: Season 1 (Uncensored),Jersey Shore: Season 5 (Uncensored),0.971,0,,,,0.59,accept
