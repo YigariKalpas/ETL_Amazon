@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -34,10 +35,14 @@ PY = os.path.join(ROOT, ".venv", "Scripts", "python.exe")
 CRAWLER = os.path.join(ROOT, "crawler")
 LOGDIR = os.path.join(ROOT, "logs")
 
+# 人工复核结果作为稳定输入：存在则每次全量重跑自动回灌（否则会被 entities 步骤重新生成而丢失）
+DECISIONS = os.path.join(ROOT, "data", "staging", "entities", "review_queue_decisions.csv")
+ENTITIES_CMD = ["movie_entities.py"] + (["--apply-review", DECISIONS] if os.path.isfile(DECISIONS) else [])
+
 STEPS = [
     ("parse", ["parse_product_page.py"]),
     ("classify", ["classify_products.py", "--rules", os.path.join(ROOT, "design", "产品分类规则_v0.4.json")]),
-    ("entities", ["movie_entities.py"]),
+    ("entities", ENTITIES_CMD),
     ("persons", ["person_entities.py"]),
     ("lineage", ["build_field_assertions.py"]),
     ("target1", ["build_target_db.py"]),

@@ -244,7 +244,9 @@ def main(argv=None) -> int:
         with io.open(args.apply_review, encoding="utf-8-sig", newline="") as fh:
             for row in csv.DictReader(fh):
                 key = (row.get("asin_a", "").strip(), row.get("asin_b", "").strip())
-                dec = (row.get("human_decision") or "").strip().lower()
+                # 列名兼容：review_queue.csv 生成时带 "(accept/reject)" 后缀
+                hkey = next((k for k in row if k and k.strip().startswith("human_decision")), None)
+                dec = (row.get(hkey) or "").strip().lower()
                 if key[0] and key[1] and dec:
                     overrides[key] = dec
         print("review_overrides  = %d" % len(overrides))

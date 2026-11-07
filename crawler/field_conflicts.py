@@ -89,6 +89,8 @@ def main(argv=None) -> int:
 
     if os.path.isfile(db_path):
         conn = sqlite3.connect("file:%s?mode=ro" % db_path, uri=True)
+        # 沙箱下 SQLite 无法创建临时文件；GROUP BY 需要排序，改为内存临时表
+        conn.execute("PRAGMA temp_store=MEMORY")
         for mid, title in conn.execute("SELECT movie_id, canonical_title FROM movie"):
             m = re.search(r"(19\d{2}|20\d{2})", title or "")
             if m:
@@ -111,7 +113,7 @@ def main(argv=None) -> int:
                 "GROUP BY e.product_id, e.product_release_date"):
             if not t:
                 continue
-            m = re.search(r"(19\\d{2}|20\\d{2})", pdate or "")
+            m = re.search(r"(19\d{2}|20\d{2})", pdate or "")
             if not m:
                 continue
             py = int(m.group(1))
