@@ -1,0 +1,26 @@
+{
+  "multi_edition": {
+    "min_rows": 5,
+    "rule": "每个 movie_id 的 edition_count >= 2"
+  },
+  "person_alias": {
+    "min_rows": 5
+  },
+  "non_movie": {
+    "min_rows": 10,
+    "rule": "这些产品不得出现在 product_edition"
+  },
+  "boxset": {
+    "min_rows": 5
+  },
+  "inferred_date": {
+    "min_rows": 5,
+    "rule": "inferred 不得带 value_date，不得补 1 月 1 日"
+  },
+  "source_conflict": {
+    "min_rows": 5
+  },
+  "crawl_failure": {
+    "min_rows": 5
+  }
+}

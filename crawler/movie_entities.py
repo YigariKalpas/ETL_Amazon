@@ -62,6 +62,14 @@ YEAR_RE = re.compile(r"[\[\(](19\d{2}|20\d{2})[\]\)]")
 SERIES_RE = re.compile(r"(?i)\b(season\s*\d+|vol\.?\s*\d+|volume\s*\d+|episode\s*\d+|ep\.?\s*\d+)\b")
 
 
+def norm_asin(s) -> str:
+    """ASIN 归一：10 位字母数字；纯数字且不足 10 位的补前导 0（ISBN-10 前导 0 有意义）。"""
+    v = (s or "").strip().upper()
+    if v.isdigit() and len(v) < 10:
+        v = v.zfill(10)
+    return v
+
+
 def norm_title(t: str) -> str:
     s = (t or "").lower()
     s = BRACKET_RE.sub(" ", s)
@@ -243,7 +251,7 @@ def main(argv=None) -> int:
     if args.apply_review and os.path.isfile(args.apply_review):
         with io.open(args.apply_review, encoding="utf-8-sig", newline="") as fh:
             for row in csv.DictReader(fh):
-                key = (row.get("asin_a", "").strip(), row.get("asin_b", "").strip())
+                key = (norm_asin(row.get("asin_a")), norm_asin(row.get("asin_b")))
                 # 列名兼容：review_queue.csv 生成时带 "(accept/reject)" 后缀
                 hkey = next((k for k in row if k and k.strip().startswith("human_decision")), None)
                 dec = (row.get(hkey) or "").strip().lower()
@@ -375,14 +383,43 @@ def main(argv=None) -> int:
             d["director_conflict"], d["cast_jaccard"], d["runtime_delta"], d["year_a"], d["year_b"],
             d["year_conflict"], d["decision"], d["rule_id"], d["confidence"]] for d in decisions])
 
-    # ---------- 人工复核队列 ----------
+    # ---------- 人工复核队列（保留历史填写，避免重跑覆盖人工结论） ----------
+    # 【KEY-101】每次运行都会重算候选集，若直接覆盖 review_queue.csv 会把人工填写的
+    # accept/reject 抹掉。人工结论的权威来源是 review_queue_decisions.csv（随仓库提交），
+    # 其次才是上一版 review_queue.csv。这里按 (asin_a, asin_b) 回填，未复核的新候选留空。
+    prev_decisions = {}
+    queue_path = os.path.join(args.out, "review_queue.csv")
+    seed_paths = []
+    if args.apply_review and os.path.isfile(args.apply_review):
+        # 有权威决策文件时只认它，避免旧队列里的历史默认值（如批量 accept）污染合并
+        seed_paths = [args.apply_review]
+    else:
+        seed_paths = [queue_path]
+    for seed in seed_paths:
+        if not os.path.isfile(seed):
+            continue
+        try:
+            with io.open(seed, encoding="utf-8-sig", newline="") as fh:
+                for r in csv.DictReader(fh):
+                    key = (norm_asin(r.get("asin_a")), norm_asin(r.get("asin_b")))
+                    dec = ""
+                    for k, v in r.items():
+                        if "human_decision" in (k or ""):
+                            dec = (v or "").strip()
+                    if key[0] and key[1] and dec and key not in prev_decisions:
+                        prev_decisions[key] = dec
+        except (OSError, UnicodeDecodeError):
+            continue
+    print("review_decisions_carried = %d" % len(prev_decisions))
+
     review_rows = []
     for d in decisions:
         if d["decision"] == "review":
+            kept = prev_decisions.get((d["asin_a"], d["asin_b"]), "")
             review_rows.append([d["asin_a"], d["asin_b"], items[d["asin_a"]]["title_raw"],
                                 items[d["asin_b"]]["title_raw"], d["title_ratio"],
                                 d["cast_jaccard"], d["runtime_delta"], d["year_a"], d["year_b"],
-                                d["confidence"], ""])
+                                d["confidence"], kept])
     write("review_queue.csv", ["asin_a", "asin_b", "title_a", "title_b", "title_ratio",
                                "cast_jaccard", "runtime_delta", "year_a", "year_b",
                                "confidence", "human_decision(accept/reject)"], review_rows)

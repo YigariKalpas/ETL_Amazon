@@ -281,7 +281,7 @@ a{color:#7dd3fc;text-decoration:none}a:hover{text-decoration:underline}
                     '<div class="v">%d / %d</div><div class="s">已填 / 总数 ｜ 填 accept 或 reject</div>'
                     '<div class="s">文件：data/staging/entities/review_queue.csv</div></div>' % (queue["filled"], queue["rows"]))
     html.append("<pre># 提交后回灌合并结果")
-    html.append(".venv\\Scripts\\python.exe crawler\\movie_entities.py --apply-review data\\staging\\entities\\review_queue.csv")
+    html.append(".venv\\Scripts\\python.exe crawler\\movie_entities.py --apply-review data\\staging\\entities\\review_queue_decisions.csv")
     html.append("")
     html.append("# 自动复算（验收必跑）")
     html.append(".venv\\Scripts\\python.exe crawler\\landing_compare.py")

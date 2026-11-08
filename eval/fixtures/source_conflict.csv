@@ -1,0 +1,16 @@
+﻿entity_type,entity_id,issue_type,detail
+movie,E-B00005RIXA,source_conflict_conflict,release_year | title_year=2069 earliest_review_year=2003
+movie,E-B000BB18HW,source_conflict_conflict,release_year | title_year=2019 earliest_review_year=2006
+movie,E-B002E2QH4U,source_conflict_conflict,release_year | title_year=2012 earliest_review_year=2009
+movie,E-B0062P2N5C,source_conflict_conflict,release_year | title_year=2012 earliest_review_year=2011
+product,0310274281,source_conflict_candidate,product_release_date | product_release_year=2006 earliest_review_year=2000
+product,0618643419,source_conflict_candidate,product_release_date | product_release_year=2006 earliest_review_year=2000
+product,074031680X,source_conflict_candidate,product_release_date | product_release_year=2013 earliest_review_year=2008
+product,0767012348,source_conflict_candidate,product_release_date | product_release_year=2001 earliest_review_year=2000
+product,0767819446,source_conflict_candidate,product_release_date | product_release_year=2001 earliest_review_year=1999
+product,0780622561,source_conflict_candidate,product_release_date | product_release_year=2005 earliest_review_year=2000
+product,0783225830,source_conflict_candidate,product_release_date | product_release_year=2006 earliest_review_year=2000
+product,0783229399,source_conflict_candidate,product_release_date | product_release_year=2004 earliest_review_year=2001
+product,0783230095,source_conflict_candidate,product_release_date | product_release_year=2001 earliest_review_year=1998
+product,0783233078,source_conflict_candidate,product_release_date | product_release_year=2000 earliest_review_year=1999
+product,078323354X,source_conflict_candidate,product_release_date | product_release_year=2001 earliest_review_year=1999
