@@ -1,0 +1,11 @@
+query_id,description,engine,rows,elapsed_ms
+Q01,按年统计电影数,spark,100,1520
+Q02,按年月统计电影数,spark,0,634
+Q03,按季度统计电影数,spark,0,514
+Q04,按片名查版本数,spark,20,3399
+Q05,按导演统计电影数,spark,20,1482
+Q06,按演员统计参演数,spark,20,1176
+Q07,演员-导演合作次数,spark,20,2329
+Q08,按分类统计版本数,spark,6,456
+Q09,评分>=3 的电影数,spark,1,6242
+Q10,组合：高评分评论数 Top 电影,spark,20,7994

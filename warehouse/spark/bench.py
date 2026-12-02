@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Spark SQL（local 模式，无 Hive 依赖）跑统一查询集并计时。
+"""Spark SQL（local，CSV 直读）基准：显式 schema + 视图别名，列与 CSV 一一对应。
 
-Windows 无 winutils，故不启 Hive metastore；用显式 schema 读 CSV 注册临时视图，
-避免 inferSchema 的额外全表扫描（7M 评论约几分钟）。迁移集群时把 view 换成 Hive 表即可。
-
-产物：warehouse/bench/results_spark.csv
+运行（Windows 需 winutils）：
+  set JAVA_HOME=environment/jdk17/jdk-17.0.2
+  set SPARK_HOME=environment/spark-3.5.3-bin-hadoop3
+  set HADOOP_HOME=environment/hadoop
+  set SPARK_LOCAL_IP=127.0.0.1
+  bin\spark-submit.cmd --master local[2] warehouse\spark\bench.py
 """
 from __future__ import annotations
 
@@ -21,40 +23,52 @@ DATA = os.path.join(ROOT, "warehouse", "data").replace(os.sep, "/")
 OUT = os.path.join(ROOT, "warehouse", "bench")
 
 SCHEMAS = {
-    "movie": (StructType([
-        StructField("movie_id", StringType()), StructField("title", StringType()),
-        StructField("norm_title", StringType()), StructField("year", IntegerType()),
-        StructField("work_type", StringType())]), "movie.csv"),
-    "product_edition": (StructType([
+    "raw_movie": ("movie.csv", StructType([
+        StructField("movie_id", StringType()), StructField("canonical_title", StringType()),
+        StructField("norm_title", StringType()), StructField("work_type", StringType()),
+        StructField("release_year", IntegerType()), StructField("status", StringType()),
+        StructField("edition_count", IntegerType())])),
+    "raw_product_edition": ("product_edition.csv", StructType([
         StructField("product_id", StringType()), StructField("movie_id", StringType()),
         StructField("media_format", StringType()), StructField("language", StringType()),
         StructField("discs", StringType()), StructField("studio", StringType()),
         StructField("product_release_date", StringType()), StructField("classification", StringType()),
-        StructField("breadcrumb_top", StringType())]), "product_edition.csv"),
-    "person": (StructType([StructField("person_id", StringType()), StructField("name", StringType()),
-                           StructField("status", StringType())]), "person.csv"),
-    "movie_person": (StructType([
+        StructField("breadcrumb_top", StringType())])),
+    "raw_person": ("person.csv", StructType([
+        StructField("person_id", StringType()), StructField("canonical_name", StringType()),
+        StructField("status", StringType())])),
+    "raw_movie_person": ("movie_person.csv", StructType([
         StructField("movie_id", StringType()), StructField("person_id", StringType()),
         StructField("role", StringType()), StructField("billing_order", IntegerType()),
-        StructField("source", StringType())]), "movie_person.csv"),
-    "release_date": (StructType([
+        StructField("source", StringType())])),
+    "raw_release_date": ("release_date.csv", StructType([
         StructField("movie_id", StringType()), StructField("value_date", StringType()),
         StructField("value_year", IntegerType()), StructField("precision", StringType()),
         StructField("status", StringType()), StructField("source", StringType()),
-        StructField("method", StringType()), StructField("confidence", DoubleType())]), "release_date.csv"),
-    "product_classification": (StructType([
+        StructField("method", StringType()), StructField("condition", StringType()),
+        StructField("confidence", DoubleType())])),
+    "raw_product_classification": ("product_classification.csv", StructType([
         StructField("product_id", StringType()), StructField("classification", StringType()),
         StructField("labels", StringType()), StructField("review_required", StringType()),
         StructField("rule_id", StringType()), StructField("strength", StringType()),
-        StructField("collection_status", StringType())]), "product_classification.csv"),
-    "review": (StructType([
+        StructField("collection_status", StringType())])),
+    "raw_review": ("review/year=*/review.csv", StructType([
         StructField("review_id", StringType()), StructField("product_id", StringType()),
         StructField("reviewer_id", StringType()), StructField("score", DoubleType()),
         StructField("review_time_epoch", LongType()), StructField("review_time_iso", StringType()),
         StructField("helpful_num", IntegerType()), StructField("helpful_den", IntegerType()),
         StructField("summary_len", IntegerType()), StructField("text_len", IntegerType()),
-        StructField("record_index", IntegerType()), StructField("part_file", StringType())]),
-        "review/year=*/review.csv"),
+        StructField("record_index", IntegerType()), StructField("part_file", StringType())])),
+}
+
+VIEWS = {
+    "movie": "SELECT movie_id, canonical_title AS title, norm_title, work_type, release_year AS year FROM raw_movie",
+    "product_edition": "SELECT product_id, movie_id, classification FROM raw_product_edition",
+    "person": "SELECT person_id, canonical_name AS name FROM raw_person",
+    "movie_person": "SELECT movie_id, person_id, role FROM raw_movie_person",
+    "release_date": "SELECT movie_id, value_date, value_year FROM raw_release_date",
+    "product_classification": "SELECT product_id, classification FROM raw_product_classification",
+    "review": "SELECT review_id, product_id, reviewer_id, score FROM raw_review",
 }
 
 QUERIES = [
@@ -96,27 +110,29 @@ def main():
              .config("spark.driver.memory", "4g")
              .config("spark.sql.files.maxPartitionBytes", "128m")
              .getOrCreate())
-    spark.sparkContext.setLogLevel("WARN")
+    spark.sparkContext.setLogLevel("ERROR")
 
-    for name, (schema, rel) in SCHEMAS.items():
+    for name, (rel, schema) in SCHEMAS.items():
         df = spark.read.schema(schema).option("header", "true").csv(DATA + "/" + rel)
         df.createOrReplaceTempView(name)
-        print("view", name, df.count(), flush=True)
+        print("raw", name, df.count(), flush=True)
 
-    rows = []
+    for name, sql in VIEWS.items():
+        spark.sql(sql).createOrReplaceTempView(name)
+
+    recs = []
     for qid, desc, sql in QUERIES:
         t0 = time.time()
         n = spark.sql(sql).count()
         ms = int((time.time() - t0) * 1000)
-        rows.append([qid, desc, "spark", n, ms])
-        print(f"{qid} {desc} rows={n} {ms}ms", flush=True)
+        recs.append([qid, desc, "spark", n, ms])
+        print(qid, desc, "rows=", n, ms, "ms", flush=True)
 
-    path = os.path.join(OUT, "results_spark.csv")
-    with open(path, "w", encoding="utf-8", newline="") as fh:
+    with open(os.path.join(OUT, "results_spark.csv"), "w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["query_id", "description", "engine", "rows", "elapsed_ms"])
-        w.writerows(rows)
-    print("written", path)
+        w.writerows(recs)
+    print("written results_spark.csv")
     spark.stop()
 
 
