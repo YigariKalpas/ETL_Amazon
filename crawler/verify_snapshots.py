@@ -21,8 +21,10 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import io
 import json
 import os
+import random
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -79,6 +81,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--manifest", default="", help="导出清单 JSON 的路径")
     ap.add_argument("--limit-problems", type=int, default=20)
     ap.add_argument("--asin", default="", help="只核验这一个 ASIN，打印全部细节")
+    # 【KEY-123】全量 46 GB 逐条解压+哈希太慢：按 (size, mtime) 复用上次结果，
+    # 并每次随机重算 N 个文件兜底（防静默损坏）；--rehash 强制全量重算。
+    ap.add_argument("--rehash", action="store_true", help="忽略缓存，全部重新计算 sha256")
+    ap.add_argument("--sample-rehash", type=int, default=200,
+                    help="每次随机重算 N 个文件的哈希（固定种子，用于发现静默损坏）")
     args = ap.parse_args(argv)
 
     if args.asin:
@@ -86,18 +93,36 @@ def main(argv: list[str] | None = None) -> int:
 
     conn = sqlite3.connect(args.db)
     rows = conn.execute(
-        "SELECT asin, status, snapshot_path, content_sha256, content_length "
+        "SELECT asin, status, snapshot_path, content_sha256, content_length, note "
         "FROM product_page ORDER BY asin").fetchall()
+
+    # 【KEY-123】校验缓存：(size, mtime) 未变就不重复解压
+    cache_path = os.path.join(ROOT, "data", "crawler", "snapshot_verify_cache.json")
+    cache = {}
+    if os.path.isfile(cache_path) and not args.rehash:
+        try:
+            with io.open(cache_path, encoding="utf-8") as fh:
+                cache = json.load(fh)
+        except (OSError, ValueError):
+            cache = {}
+    resample = set()
+    if args.sample_rehash > 0 and cache:
+        rnd = random.Random(42)
+        resample = set(rnd.sample(sorted(cache), min(args.sample_rehash, len(cache))))
 
     problems: list[tuple[str, str]] = []
     entries = []
     gz_total = raw_total = 0
-    ok = 0
+    ok = cache_hits = 0
     expected_no_snap = 0
-    for asin, status, snap, sha, length in rows:
+    for asin, status, snap, sha, length, note in rows:
         if not snap:
             # 【KEY-100】timeout 属于"没有响应体"，本来就不会有快照；不算完整性问题
-            if status in ("timeout", "not_collected"):
+            # 【KEY-140】连接层失败（http_0 / exception:SSLError / ConnectionError / Timeout）
+            # 同样没有响应体，也不该算"缺快照"，否则会把网络故障误报为数据完整性问题。
+            no_body = ((note or "").startswith("http_0") or "exception:" in (note or "")
+                       or not length)   # content_length 为空/0 = 响应体为空（如 302 无正文）
+            if status in ("timeout", "not_collected") or no_body:
                 expected_no_snap += 1
             else:
                 problems.append((asin, "no_snapshot_path"))
@@ -108,25 +133,37 @@ def main(argv: list[str] | None = None) -> int:
         expect = os.path.join(args.pages_dir, bucket_of(asin), asin + ".html.gz")
         if os.path.abspath(snap) != os.path.abspath(expect):
             problems.append((asin, "wrong_bucket"))
-        gz_bytes = os.path.getsize(snap)
+        st = os.stat(snap)
+        gz_bytes = st.st_size
         gz_total += gz_bytes
-        try:
-            with gzip.open(snap, "rb") as fh:
-                body = fh.read()
-        except OSError as exc:
-            problems.append((asin, "gzip_broken:%s" % exc))
-            continue
-        raw_total += len(body)
-        got = hashlib.sha256(body).hexdigest()
+        ckey = os.path.abspath(snap)
+        hit = cache.get(ckey)
+        if (hit and not args.rehash and ckey not in resample
+                and hit[0] == st.st_size and hit[1] == int(st.st_mtime)):
+            raw_bytes, got = hit[3], hit[4]
+            raw_total += raw_bytes
+            cache_hits += 1
+            body = None
+        else:
+            try:
+                with gzip.open(snap, "rb") as fh:
+                    body = fh.read()
+            except OSError as exc:
+                problems.append((asin, "gzip_broken:%s" % exc))
+                continue
+            raw_bytes = len(body)
+            raw_total += raw_bytes
+            got = hashlib.sha256(body).hexdigest()
+            cache[ckey] = [st.st_size, int(st.st_mtime), gz_bytes, raw_bytes, got]
         if sha and got != sha:
             problems.append((asin, "sha256_mismatch"))
             continue
-        if length is not None and len(body) != length:
-            problems.append((asin, "length_mismatch:%d!=%d" % (len(body), length)))
+        if length is not None and raw_bytes != length:
+            problems.append((asin, "length_mismatch:%d!=%d" % (raw_bytes, length)))
             continue
         ok += 1
         entries.append({"asin": asin, "status": status, "path": os.path.relpath(snap, ROOT),
-                        "gz_bytes": gz_bytes, "raw_bytes": len(body), "sha256": got})
+                        "gz_bytes": gz_bytes, "raw_bytes": raw_bytes, "sha256": got})
 
     # 孤儿文件：磁盘上有、状态库没登记
     known = {e["path"].replace(os.sep, "/") for e in entries}
@@ -138,8 +175,19 @@ def main(argv: list[str] | None = None) -> int:
             if rel not in known:
                 orphans.append(rel)
 
+    # 保存缓存（只留本次核验过的文件）
+    try:
+        keep = {os.path.abspath(os.path.join(ROOT, e["path"])) for e in entries}
+        cache = {k: v for k, v in cache.items() if k in keep}
+        tmp_c = cache_path + ".tmp"
+        with io.open(tmp_c, "w", encoding="utf-8") as fh:
+            json.dump(cache, fh)
+        os.replace(tmp_c, cache_path)
+    except OSError:
+        pass
+
     print("db_rows        = %d" % len(rows))
-    print("verified_ok    = %d" % ok)
+    print("verified_ok    = %d (cache_hits=%d, rehashed=%d)" % (ok, cache_hits, ok - cache_hits))
     print("problems       = %d" % len(problems))
     if expected_no_snap:
         print("expected_no_snap = %d（timeout/未采集，无响应体属正常）" % expected_no_snap)

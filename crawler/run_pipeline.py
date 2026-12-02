@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import subprocess
@@ -48,10 +49,13 @@ STEPS = [
     ("classify", ["classify_products.py", "--rules", os.path.join(ROOT, "design", "产品分类规则_v0.4.json")]),
     ("entities", ENTITIES_CMD),
     ("persons", ["person_entities.py"]),
+    # 【KEY-120】先物化评论 extract：后续 3 次建库共享同一份缓存，避免每次重扫 3.4 GB 分片
+    ("extract", ["build_target_db.py", "--extract-only"]),
     # 先落一次目标层：评论级血缘断言要读 target.db 的 review 表，顺序不能反
-    ("target0", ["build_target_db.py"]),
+    # 【KEY-120】中间态建库跳过 4,500 万行断言装载，只有 final(target2) 需要
+    ("target0", ["build_target_db.py", "--skip-assertions"]),
     ("lineage", ["build_field_assertions.py"]),
-    ("target1", ["build_target_db.py"]),
+    ("target1", ["build_target_db.py", "--skip-assertions"]),
     ("release", ["release_dates.py"]),
     ("conflicts", ["field_conflicts.py"]),
     ("dedup", ["dedup_reviews.py"]),
@@ -91,6 +95,50 @@ def main(argv=None) -> int:
     ap.add_argument("--skip-pg", action="store_true")
     ap.add_argument("--force", action="store_true", help="忽略指纹，强制全跑")
     args = ap.parse_args(argv)
+    # 【KEY-150】TEMP 固定到项目内：沙箱临时目录可能在长跑中途消失，
+    # 导致 SQLite 建临时索引时报 "unable to open database file"。
+    tmpdir = os.path.join(ROOT, ".tmp", "sqltmp")
+    os.makedirs(tmpdir, exist_ok=True)
+    for _k in ("TEMP", "TMP", "SQLITE_TMPDIR"):
+        os.environ[_k] = tmpdir
+    # 【KEY-151】全局管线锁：调度器与暂停监听器可能同时触发，两个管线并发写 target.db
+    # 会互相拖慢（实测并发跑 9.9 小时）并有写坏风险。
+    lock_path = os.path.join(ROOT, "data", "staging", "pipeline.lock")
+    if os.path.isfile(lock_path):
+        age = time.time() - os.path.getmtime(lock_path)
+        if age < 3 * 3600:
+            print("another pipeline seems running (lock age %.0fs); exit" % age)
+            return 0
+    io.open(lock_path, "w", encoding="utf-8").write(str(os.getpid()))
+    try:
+        return _run_steps(args, lock_path)
+    finally:
+        try:
+            os.remove(lock_path)
+        except OSError:
+            pass
+
+
+def _run_steps(args, lock_path):
+    # 【KEY-151】全局管线锁：调度器与暂停监听器可能同时触发，两个管线并发写 target.db
+    # 会互相拖慢（实测并发跑 9.9 小时）并有写坏风险。
+    lock_path = os.path.join(ROOT, "data", "staging", "pipeline.lock")
+    if os.path.isfile(lock_path):
+        age = time.time() - os.path.getmtime(lock_path)
+        if age < 3 * 3600:
+            print("another pipeline seems running (lock age %.0fs); exit" % age)
+            return 0
+    io.open(lock_path, "w", encoding="utf-8").write(str(os.getpid()))
+    try:
+        return _run_steps(args, lock_path)
+    finally:
+        try:
+            os.remove(lock_path)
+        except OSError:
+            pass
+
+
+def _run_steps(args, lock_path):
     os.makedirs(LOGDIR, exist_ok=True)
     log_path = os.path.join(LOGDIR, "pipeline.log")
     t0 = time.time()

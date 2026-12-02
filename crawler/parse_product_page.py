@@ -21,7 +21,16 @@ import json
 import os
 import re
 import sqlite3
+import sys
+import zlib
 from datetime import datetime, timezone
+
+
+class BadSnapshot(Exception):
+    """快照损坏/被截断（gzip 读不出来），解析时跳过而不是中断整条管线。"""
+
+# 【KEY-109】解析规则版本：写入每条 JSON，供增量跳过与血缘引用
+RULE_VERSION = "parse_product_page/v1"
 
 DB = r"E:\ETL_Amazon\data\crawler\products.sqlite"
 OUT_DIR = r"E:\ETL_Amazon\data\staging\product_pages"
@@ -116,8 +125,12 @@ def parse_people(byline: str):
 
 
 def parse_snapshot(path: str, asin: str) -> dict:
-    with gzip.open(path, "rb") as fh:
-        raw = fh.read()
+    try:
+        with gzip.open(path, "rb") as fh:
+            raw = fh.read()
+    except (OSError, EOFError, gzip.BadGzipFile, zlib.error) as exc:
+        # 并发采集时可能出现"写一半"的快照：不能让它中断整条管线，记录后跳过
+        raise BadSnapshot("%s: %s" % (type(exc).__name__, exc))
     txt = raw.decode("utf-8", "replace")
 
     title_raw = clean(RE_TITLE.search(txt).group(1)) if RE_TITLE.search(txt) else None
@@ -158,7 +171,7 @@ def parse_snapshot(path: str, asin: str) -> dict:
         "review_count_raw": clean(reviews.group(1)) if reviews else None,
         "rating_raw": clean(rating.group(1)) if rating else None,
         # 抽取规则版本，供字段级血缘引用
-        "rule_version": "parse_product_page/v1",
+        "rule_version": RULE_VERSION,
     }
     return rec
 
@@ -168,6 +181,9 @@ def main(argv=None) -> int:
     ap.add_argument("--db", default=DB)
     ap.add_argument("--out", default=OUT_DIR)
     ap.add_argument("--all", action="store_true")
+    # 【KEY-109】增量：快照与产物都未变且规则版本一致时跳过重解析（全量重跑时近乎零成本）
+    ap.add_argument("--force-reparse", action="store_true", help="忽略增量，全部重解析")
+    ap.add_argument("--shard", default="", help="i/n：只处理第 i 个分片（n 路并行用，0 起）")
     args = ap.parse_args(argv)
 
     os.makedirs(args.out, exist_ok=True)
@@ -175,17 +191,47 @@ def main(argv=None) -> int:
     where = "" if args.all else "WHERE status='success'"
     rows = list(conn.execute("SELECT asin, snapshot_path FROM product_page %s" % where))
 
-    n = 0
+    if args.shard:
+        try:
+            i, n = (int(x) for x in args.shard.split("/"))
+        except ValueError:
+            print("bad --shard, expect i/n", file=sys.stderr)
+            return 2
+        rows = rows[i::n]
+
+    def _fresh(dst, snap):
+        if args.force_reparse or not os.path.isfile(dst):
+            return False
+        if os.path.getmtime(dst) < os.path.getmtime(snap):
+            return False
+        try:
+            with io.open(dst, encoding="utf-8") as fh:
+                body = fh.read()
+            return '"rule_version": "%s"' % RULE_VERSION in body
+        except OSError:
+            return False
+
+    n = skipped = 0
+    n_bad = [0]
     for asin, path in rows:
         if not path or not os.path.isfile(path):
             continue
-        rec = parse_snapshot(path, asin)
         dst = os.path.join(args.out, asin + ".json")
+        if _fresh(dst, path):
+            skipped += 1
+            continue
+        try:
+            rec = parse_snapshot(path, asin)
+        except BadSnapshot as exc:
+            n_bad[0] += 1
+            if n_bad[0] <= 20:
+                print("skip_bad_snapshot", asin, exc)
+            continue
         with io.open(dst, "w", encoding="utf-8") as fh:
             json.dump(rec, fh, ensure_ascii=False, indent=2)
         n += 1
         print("parsed", asin, "->", os.path.basename(dst))
-    print("total_parsed =", n)
+    print("total_parsed =", n, "skipped_unchanged =", skipped, "bad_snapshot =", n_bad[0])
     return 0
 
 
