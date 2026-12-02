@@ -1,0 +1,121 @@
+{
+ "definition": {
+  "movie_work_type": "film",
+  "tv_work_type": "series",
+  "movie_classification": [
+   "movie",
+   "movie_weak"
+  ],
+  "tv_classification": [
+   "series"
+  ]
+ },
+ "products_total": 253059,
+ "products_movie_class": 166178,
+ "products_tv_class": 11115,
+ "products_non_movie_class": 86881,
+ "works_total": 164308,
+ "works_film": 143923,
+ "works_tv": 4799,
+ "works_non_movie": 20385,
+ "hp_match_rows": 78,
+ "hp_core_titles": [
+  "chamber",
+  "deathly1",
+  "deathly2",
+  "goblet",
+  "halfblood",
+  "order",
+  "other",
+  "prisoner",
+  "sorcerer"
+ ],
+ "hp_detail": [
+  {
+   "core": "chamber",
+   "works": 10,
+   "editions": 15,
+   "pages": 15,
+   "reviews": 4972,
+   "sum_edition_count": 15
+  },
+  {
+   "core": "deathly1",
+   "works": 5,
+   "editions": 6,
+   "pages": 6,
+   "reviews": 4163,
+   "sum_edition_count": 6
+  },
+  {
+   "core": "deathly2",
+   "works": 3,
+   "editions": 6,
+   "pages": 6,
+   "reviews": 60,
+   "sum_edition_count": 6
+  },
+  {
+   "core": "goblet",
+   "works": 2,
+   "editions": 8,
+   "pages": 8,
+   "reviews": 4464,
+   "sum_edition_count": 8
+  },
+  {
+   "core": "halfblood",
+   "works": 6,
+   "editions": 9,
+   "pages": 9,
+   "reviews": 6678,
+   "sum_edition_count": 9
+  },
+  {
+   "core": "order",
+   "works": 5,
+   "editions": 9,
+   "pages": 9,
+   "reviews": 7434,
+   "sum_edition_count": 9
+  },
+  {
+   "core": "other",
+   "works": 23,
+   "editions": 23,
+   "pages": 23,
+   "reviews": 4380,
+   "sum_edition_count": 23
+  },
+  {
+   "core": "prisoner",
+   "works": 9,
+   "editions": 10,
+   "pages": 10,
+   "reviews": 100,
+   "sum_edition_count": 10
+  },
+  {
+   "core": "sorcerer",
+   "works": 15,
+   "editions": 17,
+   "pages": 17,
+   "reviews": 146,
+   "sum_edition_count": 17
+  }
+ ],
+ "hp_totals": {
+  "cores": 9,
+  "editions": 103,
+  "pages": 103,
+  "reviews": 32397
+ },
+ "hp_first_film": {
+  "core": "sorcerer",
+  "works": 15,
+  "editions": 17,
+  "pages": 17,
+  "reviews": 146,
+  "sum_edition_count": 17
+ }
+}

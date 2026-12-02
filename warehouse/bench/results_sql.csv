@@ -1,0 +1,11 @@
+query_id,description,engine,rows,elapsed_ms
+Q01,按年统计电影数,sqlite,100,108
+Q02,按年月统计电影数,sqlite,1,197
+Q03,按季度统计电影数,sqlite,1,113
+Q04,按片名查版本数,sqlite,20,830
+Q05,按导演统计电影数,sqlite,20,3983
+Q06,按演员统计参演数,sqlite,20,3299
+Q07,演员-导演合作次数,sqlite,20,4549
+Q08,按分类统计版本数,sqlite,6,184
+Q09,评分>=3 的电影数,sqlite,1,193124
+Q10,组合：高评分评论数 Top 电影,sqlite,20,214021
