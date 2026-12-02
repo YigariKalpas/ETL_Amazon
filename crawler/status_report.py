@@ -108,17 +108,30 @@ def main(argv=None) -> int:
     editions = target.get("tables", {}).get("product_edition", 0)
     reviews = target.get("tables", {}).get("review", 0)
 
+    # 【KEY-131】success 与 product_edition 的差额是「按分类设计不物化」的部分，不是待办缺口。
+    # 逐分类拆开，避免把设计行为误报成「待重跑」。
+    gap_by_class = {}
+    if target.get("exists") and editions:
+        conn = sqlite3.connect("file:%s?mode=ro" % TARGET_DB, uri=True)
+        try:
+            gap_by_class = dict(conn.execute(
+                "SELECT pc.classification, COUNT(*) FROM product_classification pc "
+                "LEFT JOIN product_edition pe ON pe.product_id = pc.product_id "
+                "WHERE pe.product_id IS NULL AND pc.collection_status = 'success' "
+                "GROUP BY 1 ORDER BY 2 DESC").fetchall())
+        finally:
+            conn.close()
+
     report = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "crawl": crawl,
         "target_sqlite": target,
         "target_pg": pg,
         "gap": {
-            "success_not_yet_parsed_or_entity": max(0, success - editions),
+            "success_not_materialized": max(0, success - editions),
+            "success_not_materialized_by_class": gap_by_class,
             "review_rows_in_target": reviews,
-            "status_sum_check": success + crawl["status"].get("not_found", 0)
-                                 + crawl["status"].get("parse_failed", 0)
-                                 + crawl["status"].get("validation_page", 0),
+            "status_sum_check": sum(crawl["status"].values()),
         },
     }
     with io.open(OUT, "w", encoding="utf-8") as fh:
@@ -152,8 +165,14 @@ def main(argv=None) -> int:
         print("  不可用: %s" % pg.get("error"))
 
     print("\n== 差距 ==")
-    print("  success - 已实体化版本 = %d（待重跑 parse→classify→entities）" % report["gap"]["success_not_yet_parsed_or_entity"])
-    print("  状态合计校验          = %d" % report["gap"]["status_sum_check"])
+    gap = report["gap"]["success_not_materialized"]
+    detail = " + ".join("%s %d" % (k, v) for k, v in
+                        report["gap"]["success_not_materialized_by_class"].items())
+    print("  success - 已实体化版本 = %d（%s；按分类设计不物化，非缺口）"
+          % (gap, detail or "无"))
+    print("  状态合计校验          = %d / 行数 %d（%s）"
+          % (report["gap"]["status_sum_check"], crawl["rows"],
+             "一致" if report["gap"]["status_sum_check"] == crawl["rows"] else "不一致"))
     print("report = %s" % OUT)
     return 0
 

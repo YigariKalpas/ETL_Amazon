@@ -69,7 +69,20 @@ def main(argv=None) -> int:
             for r in csv.DictReader(fh):
                 pm[r["product_id"]] = r["movie_id"]
 
-    assertions = []
+    # 【KEY-116】全量时断言条数 ≈ 4,500 万行，不能先攒内存再写：边生成边落盘
+    fa_path = os.path.join(args.out, "field_assertion.csv")
+    fa_fh = io.open(fa_path, "w", encoding="utf-8-sig", newline="")
+    fa_w = csv.writer(fa_fh)
+    fa_w.writerow(["assertion_id", "entity_type", "entity_id", "field_name", "raw_value",
+                   "normalized_value", "source_record_id", "locator", "rule_id", "run_id",
+                   "confidence", "created_at"])
+    n_assert = 0
+
+    def emit(row):
+        nonlocal n_assert
+        fa_w.writerow(row)
+        n_assert += 1
+
     movie_src = {}   # movie_id -> (asin, sha, title)
     counter = Counter()
     for name in os.listdir(args.staging):
@@ -88,7 +101,7 @@ def main(argv=None) -> int:
                 continue
             a_id = "FA-%s-%s" % (asin, field)
             raw = json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else str(v)
-            assertions.append([
+            emit([
                 a_id, "product", asin, field, raw[:2000],
                 raw[:2000], asin, "%s#%s" % (sha, path), "parse_product_page/v1",
                 "GO-BUILD", 1.0, rec.get("extracted_at") or "",
@@ -99,7 +112,7 @@ def main(argv=None) -> int:
         if not title:
             continue
         a_id = "FA-%s-canonical_title" % movie_id
-        assertions.append([
+        emit([
             a_id, "movie", movie_id, "canonical_title", title, title, asin,
             "%s#$.title_raw" % sha, "movie_entities/v1", "GO-BUILD", 0.8,
             "",
@@ -119,19 +132,19 @@ def main(argv=None) -> int:
         for (rid_, pid, score, tepoch, tiso, hn, hd, summary, text, ridx, part) in cur:
             loc = "%s#record=%s" % (part or "?", ridx)
             if score is not None:
-                assertions.append(["FA-%s-score" % rid_, "review", rid_, "score",
-                                   str(score), str(score), pid, loc,
-                                   "extract_reviews/v1", "GO-BUILD", 1.0, tiso or ""])
+                emit(["FA-%s-score" % rid_, "review", rid_, "score",
+                      str(score), str(score), pid, loc,
+                      "extract_reviews/v1", "GO-BUILD", 1.0, tiso or ""])
             if tepoch is not None:
-                assertions.append(["FA-%s-review_time" % rid_, "review", rid_,
-                                   "review_time_epoch", str(tepoch), tiso or "", pid, loc,
-                                   "extract_reviews/v1", "GO-BUILD", 1.0, tiso or ""])
+                emit(["FA-%s-review_time" % rid_, "review", rid_,
+                      "review_time_epoch", str(tepoch), tiso or "", pid, loc,
+                      "extract_reviews/v1", "GO-BUILD", 1.0, tiso or ""])
             if text:
                 digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-                assertions.append(["FA-%s-text" % rid_, "review", rid_, "text",
-                                   "sha256:%s;len=%d" % (digest, len(text)),
-                                   text[:100], pid, loc, "extract_reviews/v1",
-                                   "GO-BUILD", 1.0, tiso or ""])
+                emit(["FA-%s-text" % rid_, "review", rid_, "text",
+                      "sha256:%s;len=%d" % (digest, len(text)),
+                      text[:100], pid, loc, "extract_reviews/v1",
+                      "GO-BUILD", 1.0, tiso or ""])
                 review_assertions += 1
         conn.close()
     print("review_assertions = %d" % review_assertions)
@@ -145,12 +158,7 @@ def main(argv=None) -> int:
         selections.append(["movie", movie_id, "release_year", "", 0,
                            "无可信来源：页面 Release date 是商品发售日，不是上映年", "field_selection/v1", "missing"])
 
-    with io.open(os.path.join(args.out, "field_assertion.csv"), "w", encoding="utf-8-sig", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["assertion_id", "entity_type", "entity_id", "field_name", "raw_value",
-                    "normalized_value", "source_record_id", "locator", "rule_id", "run_id",
-                    "confidence", "created_at"])
-        w.writerows(assertions)
+    fa_fh.close()
 
     with io.open(os.path.join(args.out, "field_selection.csv"), "w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)
@@ -158,12 +166,12 @@ def main(argv=None) -> int:
                     "candidates", "reason", "rule_version", "status"])
         w.writerows(selections)
 
-    stats = {"rule_version": RULE_VERSION, "assertions": len(assertions),
+    stats = {"rule_version": RULE_VERSION, "assertions": n_assert,
              "movies": len(movie_src), "selections": len(selections),
              "per_field": dict(counter)}
     with io.open(os.path.join(args.out, "assertion_stats.json"), "w", encoding="utf-8") as fh:
         json.dump(stats, fh, ensure_ascii=False, indent=2)
-    print("assertions   = %d" % len(assertions))
+    print("assertions   = %d" % n_assert)
     print("movies       = %d" % len(movie_src))
     print("selections   = %d" % len(selections))
     print("per_field    = %s" % dict(sorted(counter.items(), key=lambda kv: -kv[1])))

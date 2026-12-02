@@ -130,7 +130,8 @@ def main(argv=None) -> int:
         print("  %-16s %6d %6d %5.0f%%" % (h, n, s or 0, 100.0 * (s or 0) / max(1, n)))
 
     # ---------- 剩余量与 ETA ----------
-    left = TOTAL_TARGETS - rows
+    # 【KEY-132】剩余量按「还没有成功页」算；404/验证页已采样但无内容，也不该重复计入待采
+    left = TOTAL_TARGETS - counts.get("success", 0)
     print()
     print("=" * 78)
     print("剩余与 ETA")

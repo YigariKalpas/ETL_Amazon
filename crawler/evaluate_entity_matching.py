@@ -72,9 +72,16 @@ def fmt(v):
     return "n/a" if v is None else ("%.4f" % v)
 
 
+def pick(name):
+    """优先读 *_labeled.csv（证据辅助标注副本），否则读原始队列。"""
+    labeled = os.path.join(EVAL, name.replace("_eval_queue", "_eval_labeled"))
+    base = os.path.join(EVAL, name)
+    return labeled if os.path.isfile(labeled) else base
+
+
 def main(argv=None) -> int:
-    movie = load(os.path.join(EVAL, "movie_eval_queue.csv"))
-    person = load(os.path.join(EVAL, "person_eval_queue.csv"))
+    movie = load(pick("movie_eval_queue.csv"))
+    person = load(pick("person_eval_queue.csv"))
     report = {"movie": score(movie, "movie"), "person": score(person, "person")}
     for kind in ("movie", "person"):
         r = report[kind]

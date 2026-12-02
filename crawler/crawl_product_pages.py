@@ -19,6 +19,7 @@ import argparse
 import csv
 import gzip
 import hashlib
+import json
 import os
 import random
 import re
@@ -30,6 +31,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
@@ -108,13 +110,40 @@ class RateLimiter:
     多线程只用于重叠「网络等待 / 落盘 / 解析」，**不提高对站点的请求频率**。
     """
 
-    def __init__(self, interval: float, jitter: float, pause_file: str = "") -> None:
+    def __init__(self, interval: float, jitter: float, pause_file: str = "",
+                 budget: int = 0, window: float = 1800.0, state_path: str = "") -> None:
         self._interval = max(0.0, interval)
         self._jitter = max(0.0, jitter)
         self._pause_file = pause_file or ""
         self._lock = threading.Lock()
         self._next_at = 0.0
         self._pause_until = 0.0
+        # 【KEY-113】滑动窗口请求预算：站点限额是"每窗口 N 次"，按窗口用满再用它比拍脑袋定间隔更准
+        self._budget = max(0, int(budget))
+        self._window = max(1.0, float(window))
+        self._hits = deque()          # 墙钟时间戳（跨进程/重启可恢复）
+        self._state_path = state_path or ""
+        self._since_persist = 0
+        if self._state_path and os.path.isfile(self._state_path):
+            try:
+                with open(self._state_path, encoding="utf-8") as fh:
+                    self._hits = deque(float(x) for x in json.load(fh))
+            except (OSError, ValueError, TypeError):
+                self._hits = deque()
+
+    def _persist(self) -> None:
+        """把最近窗口内的请求时刻落盘，重启后预算不会被重置（否则会误判额度充足而撞墙）。"""
+        if not self._state_path:
+            return
+        try:
+            now = time.time()
+            keep = [t for t in self._hits if now - t <= self._window]
+            tmp = self._state_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(keep, fh)
+            os.replace(tmp, self._state_path)
+        except OSError:
+            pass
 
     def wait(self) -> None:
         # 【KEY-64】先遵守跨进程暂停：任一 worker 撞到验证页，全体一起等
@@ -125,12 +154,35 @@ class RateLimiter:
                 if remain <= 0:
                     break
                 time.sleep(min(remain, 30))
-        with self._lock:
-            now = time.monotonic()
-            start = self._pause_until if self._pause_until > now else max(now, self._next_at)
-            self._next_at = start + self._interval + random.uniform(0, self._jitter)
-        delay = start - time.monotonic()
-        if delay > 0:
+        while True:
+            persist = False
+            with self._lock:
+                now = time.monotonic()
+                wall = time.time()
+                delay = 0.0
+                if self._budget > 0:
+                    while self._hits and wall - self._hits[0] > self._window:
+                        self._hits.popleft()
+                    if len(self._hits) >= self._budget:
+                        # 预算用满：等最早那次请求滑出窗口
+                        delay = self._window - (wall - self._hits[0]) + 0.05
+                if delay <= 0:
+                    # 间隔与全局暂停：_next_at 只在真正放行时推进，避免重试把它越推越远
+                    ready_at = max(self._next_at, self._pause_until)
+                    if now < ready_at:
+                        delay = ready_at - now
+                    else:
+                        self._hits.append(wall)
+                        self._next_at = now + self._interval + random.uniform(0, self._jitter)
+                        self._since_persist += 1
+                        # 每次发请求都落盘（0.07 req/s，JSON 只有几百字节，代价可忽略）
+                        persist = self._since_persist >= 1
+                        if persist:
+                            self._since_persist = 0
+            if delay <= 0:
+                if persist:
+                    self._persist()
+                return
             time.sleep(delay)
 
     def pause(self, seconds: float) -> None:
@@ -430,6 +482,10 @@ def process_one(asin: str, ctx: dict) -> dict:
         if status == ST_VALIDATION:
             # 【KEY-21】遇到验证页不原地重试：交给退避暂停，后续运行再从 pending 取
             break
+        # 【KEY-106】确定性失败不重试：Prime Video 模板页/404 再抓也不会变，重试只会白烧预算
+        if status == ST_PARSE_FAILED and "template=" in (note or ""):
+            attempts = args.max_attempts
+            break
         if attempts < args.max_attempts and status in (ST_RESTRICTED, ST_TIMEOUT, ST_PARSE_FAILED):
             sleep_s = min(args.delay * (2 ** (attempts - 1)), 30) + random.uniform(0, args.jitter)
             # 【KEY-97】若服务端给了 Retry-After，按它的秒数等待（上限 300 秒）
@@ -463,6 +519,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--sample", type=int, default=0,
                     help="随机抽样 N 个待采集目标（种子固定，可复现）；优先于 --limit")
+    # 【KEY-105】优先序模式：按 --list 的既有顺序取前 N 个（配合按评论数排序的清单），
+    # 用同样的请求预算覆盖更多评论（默认关闭，保持原随机抽样口径不变）
+    ap.add_argument("--priority", type=int, default=0,
+                    help="1=按清单顺序取前 N 个（优先级采集），0=随机抽样")
     ap.add_argument("--delay", type=float, default=2.0,
                     help="【全局】相邻两次请求的最小间隔秒数（与线程数无关）")
     ap.add_argument("--jitter", type=float, default=0.8, help="在最小间隔上叠加的随机抖动上限（秒）")
@@ -486,6 +546,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--backoff-base", type=float, default=60.0, help="首次暂停秒数")
     ap.add_argument("--backoff-factor", type=float, default=2.0, help="暂停时长增长倍数")
     ap.add_argument("--backoff-cap", type=float, default=1800.0, help="单次暂停上限秒数")
+    # 【KEY-113】滑动窗口预算：窗口内最多发 N 次请求，用满就等到滑出，比固定间隔更贴站点限额
+    ap.add_argument("--budget", type=int, default=120, help="每窗口请求上限（0=不启用）")
+    ap.add_argument("--budget-window", type=float, default=1800.0, help="预算窗口秒数（默认 30 分钟）")
+    ap.add_argument("--budget-state",
+                    default=r"E:\ETL_Amazon\data\crawler\budget_state.json",
+                    help="预算时间戳落盘位置（重启后不重置额度）")
     ap.add_argument("--abort-after-blocks", type=int, default=0,
                     help="连续这么多次验证页/受限即中止本次运行（0=不中止）")
     args = ap.parse_args(argv)
@@ -501,15 +567,22 @@ def main(argv: list[str] | None = None) -> int:
     pending = select_pending(conn, targets, args.max_attempts)
     if args.sample > 0 and args.sample < len(pending):
         # 固定种子，保证同一批待采集集合产生同一抽样，可复现
-        random.seed(args.seed)
-        pending = random.sample(pending, args.sample)
-        print("sampled       = %d (seed 20261023)" % len(pending))
+        if args.priority:
+            pending = pending[:args.sample]
+            print("sampled       = %d (priority order)" % len(pending))
+        else:
+            random.seed(args.seed)
+            pending = random.sample(pending, args.sample)
+            print("sampled       = %d (seed 20261023)" % len(pending))
     elif args.limit > 0:
         pending = pending[:args.limit]
 
     print("targets_total = %d" % len(targets))
     print("pending       = %d" % len(pending))
     print("concurrency   = %d (bounded)" % args.concurrency)
+    if args.budget > 0:
+        print("budget        = %d req / %.0fs  =>  <= %.0f req/h"
+              % (args.budget, args.budget_window, 3600.0 * args.budget / args.budget_window))
     print("min_interval  = %.2fs + jitter<=%.2fs  =>  <= %.2f req/s" % (
         args.delay, args.jitter, 1.0 / max(args.delay, 0.001)))
     if not pending:
@@ -548,7 +621,8 @@ def main(argv: list[str] | None = None) -> int:
     ctx = {
         "args": args, "conn": conn, "db_lock": threading.Lock(),
         "print_lock": threading.Lock(), "robots": robots, "proxy": proxy,
-        "limiter": RateLimiter(args.delay, args.jitter, args.pause_file),
+        "limiter": RateLimiter(args.delay, args.jitter, args.pause_file,
+                                args.budget, args.budget_window, args.budget_state),
     }
     ctx["backoff"] = ValidationBackoff(
         ctx["limiter"], args.backoff_window, args.backoff_bad, args.backoff_base,

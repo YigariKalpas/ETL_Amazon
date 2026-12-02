@@ -81,9 +81,18 @@ def main(argv=None) -> int:
     ap.add_argument("--target-success", type=int, default=5000)
     ap.add_argument("--max-days", type=float, default=0.0, help="0 = 不设上限")
     ap.add_argument("--max-failures", type=int, default=3)
-    ap.add_argument("--delay", type=float, default=14.0)
-    ap.add_argument("--sample-per-wave", type=int, default=100)
+    ap.add_argument("--delay", type=float, default=10.0)
+    ap.add_argument("--sample-per-wave", type=int, default=40)
     args = ap.parse_args(argv)
+
+    # 【KEY-117】阻止系统休眠（用户态，无需管理员）：实测休眠 5.6 小时会直接停掉采集
+    try:
+        from keep_awake import keep_awake
+        stop_awake = keep_awake()
+        log("keep_awake: enabled (ES_SYSTEM_REQUIRED)")
+    except Exception as exc:      # 非 Windows 或 API 不可用时不影响主流程
+        stop_awake = lambda: None
+        log("keep_awake: unavailable (%s)" % exc)
 
     t0 = time.monotonic()
     rounds = 0
@@ -110,14 +119,15 @@ def main(argv=None) -> int:
 
         rounds += 1
         before = success_count()
+        # 【KEY-126】采集优先 + 保守稳态：预算/冷却/探测策略全部交给 wave_loop 默认值
+        # （70 次/30min 起、撞墙 -20、90min 冷却、惩罚期不探测），这里只覆盖与运行时长相关的参数。
         cmd = [PY, "-u", WAVE,
                "--delay", str(args.delay),
                "--sample-per-wave", str(args.sample_per_wave),
                "--target-success", str(args.target_success),
                "--max-hours", str(args.child_max_hours),
-               "--cooldown-blocked", "3600", "--cooldown-cap", "14400",
-               "--blocked-if-gain-lt", "30", "--max-blocked-waves", "6",
-               "--abort-after-blocks", "2", "--refresh-every-waves", "5"]
+               "--blocked-if-gain-lt", "40", "--max-blocked-waves", "5",
+               "--abort-after-blocks", "1", "--refresh-every-waves", "0"]
         log("round %d start (success=%d)" % (rounds, before))
         with open(os.path.join(LOGDIR, "wave_loop_console.log"), "a", encoding="utf-8") as fh:
             proc = subprocess.Popen(cmd, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT)

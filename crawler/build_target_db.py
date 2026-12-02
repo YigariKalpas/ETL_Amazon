@@ -54,22 +54,115 @@ def read_csv(path: str):
         return list(csv.DictReader(fh))
 
 
+EXTRACT_COLS = ["part_file", "asin", "user_id", "profile_name", "score", "review_time_epoch",
+                "review_time_iso", "helpful_num", "helpful_den", "summary", "text",
+                "summary_len", "text_len", "record_index"]
+
+
+def _extract_key(collected, parts):
+    """【KEY-108】extract 缓存键 = collected 集合 + 分片(名/字节数/mtime)。"""
+    h = hashlib.md5()
+    h.update("|".join(sorted(collected)).encode("utf-8"))
+    for n in parts:
+        st = os.stat(os.path.join(REV, n))
+        h.update(("%s:%d:%d;" % (n, st.st_size, int(st.st_mtime))).encode("utf-8"))
+    return h.hexdigest()[:16]
+
+
+def _scan_parts(parts, collected, cache_path):
+    """首次扫描：边过滤边落盘 extract（.tmp -> rename，失败不留半成品）。"""
+    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+    tmp = cache_path + ".tmp"
+    with gzip.open(tmp, "wt", encoding="utf-8", newline="") as out:
+        w = csv.writer(out)
+        w.writerow(EXTRACT_COLS)
+        for name in parts:
+            with gzip.open(os.path.join(REV, name), "rt", encoding="utf-8", newline="") as fh:
+                for rec in csv.DictReader(fh):
+                    if rec["asin"] not in collected:
+                        continue
+                    row = [name, rec["asin"], rec["user_id"], rec["profile_name"], rec["score"],
+                           rec["review_time_epoch"], rec["review_time_iso"], rec["helpful_num"],
+                           rec["helpful_den"], rec["summary"], rec["text"], rec["summary_len"],
+                           rec["text_len"], rec["record_index"]]
+                    w.writerow(row)
+                    yield name, row
+    os.replace(tmp, cache_path)
+
+
+def _read_extract(cache_path):
+    """缓存命中：直接读过滤后的行（体积约为原分片的 2%）。"""
+    with gzip.open(cache_path, "rt", encoding="utf-8", newline="") as fh:
+        rd = csv.reader(fh)
+        next(rd, None)
+        for row in rd:
+            yield row[0], row
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default=DB_OUT)
     ap.add_argument("--schema", default=SCHEMA)
     ap.add_argument("--keep", action="store_true", help="保留已有库")
     ap.add_argument("--limit-reviews", type=int, default=0, help="最多装入多少条评论（0=不限）")
+    # 【KEY-120】P2：把"评论 extract 物化"独立成一步，3 次建库共享同一份缓存
+    ap.add_argument("--extract-only", action="store_true", help="只物化评论 extract 后退出（不建库）")
+    # 【KEY-120】P2：中间态建库跳过 4,500 万行断言，只有最终建库才装（省 2/3 的装载时间）
+    ap.add_argument("--skip-assertions", action="store_true", help="跳过 field_assertion 装载")
+    ap.add_argument("--rebuild-extract", action="store_true", help="忽略 extract 缓存，重新扫描评论分片")
     args = ap.parse_args(argv)
 
     started = now()
+
+    # ---------- P2：只物化评论 extract（独立步骤，供后续多次建库复用）----------
+    if args.extract_only:
+        src_ro = sqlite3.connect("file:%s?mode=ro" % SRC_DB, uri=True)
+        try:
+            collected = {r[0] for r in src_ro.execute(
+                "SELECT asin FROM product_page WHERE status='success'")}
+        finally:
+            src_ro.close()
+        parts = sorted(f for f in os.listdir(REV) if f.startswith("part-") and f.endswith(".csv.gz"))
+        cache_path = os.path.join(REV, "_extract", "collected_%s.csv.gz" % _extract_key(collected, parts))
+        if os.path.isfile(cache_path):
+            print("extract          = cache hit (%s)" % os.path.basename(cache_path))
+            print("extract_collected = %d" % len(collected))
+            return 0
+        os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+        n = 0
+        for _name, _row in _scan_parts(parts, collected, cache_path):
+            n += 1
+        # 【KEY-121】把本轮使用的 extract "钉住"：同一轮管线内 3 次建库都用它，
+        # 否则采集持续新增页面会让 collected 每几分钟变一次，缓存次次失效（实测 148-190s/次）
+        pin = os.path.join(REV, "_extract", "current.json")
+        with io.open(pin, "w", encoding="utf-8") as fh:
+            json.dump({"key": os.path.basename(cache_path), "collected": len(collected),
+                       "rows": n, "pinned_at": now()}, fh, ensure_ascii=False)
+        print("extract          = built (%d rows -> %s)" % (n, os.path.basename(cache_path)))
+        print("extract_collected = %d  (pinned)" % len(collected))
+        return 0
+
     os.makedirs(os.path.dirname(os.path.abspath(args.db)), exist_ok=True)
     if not args.keep and os.path.isfile(args.db):
         os.remove(args.db)
     conn = sqlite3.connect(args.db)
+    # 【KEY-107】批量装载调优：CPU/内存换时间（构建产物，装载期关闭崩溃保护）
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = OFF")
+    conn.execute("PRAGMA synchronous = OFF")
+    conn.execute("PRAGMA temp_store = MEMORY")
+    conn.execute("PRAGMA cache_size = -262144")      # 256 MB 页缓存
+    conn.execute("PRAGMA mmap_size = 1073741824")    # 1 GB mmap
+    conn.execute("PRAGMA locking_mode = EXCLUSIVE")
     with io.open(args.schema, encoding="utf-8") as fh:
         conn.executescript(fh.read())
+    # 【KEY-107】索引延后到装载完再建（大表插入期免维护索引）
+    idx_sql = [r[0] for r in conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL")]
+    for sql in idx_sql:
+        name = sql.split(" ON ")[0].split()[-1]
+        conn.execute("DROP INDEX IF EXISTS %s" % name)
+    conn.commit()
     run_id = "RUN-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     conn.execute("INSERT OR REPLACE INTO etl_run(run_id,tool,rule_version,started_at,status,note) "
                  "VALUES(?,?,?,?,?,?)", (run_id, "python", RULE_VERSION, started, "running", "build_target_db"))
@@ -226,15 +319,32 @@ def main(argv=None) -> int:
 
     # ---------- 任务9 血缘 + 任务7 选择 + 任务6 上映 ----------
     LIN = os.path.join(ROOT, "data", "staging", "lineage")
-    asserts = read_csv(os.path.join(LIN, "field_assertion.csv"))
-    conn.executemany(
-        "INSERT OR REPLACE INTO field_assertion(assertion_id,entity_type,entity_id,field_name,"
-        "raw_value,normalized_value,source_record_id,locator,rule_id,run_id,confidence,created_at) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-        [(r["assertion_id"], r["entity_type"], r["entity_id"], r["field_name"], r["raw_value"],
-          r["normalized_value"], r["source_record_id"], r["locator"], r["rule_id"], run_id,
-          float(r["confidence"] or 0), r["created_at"]) for r in asserts])
-    stats["field_assertion"] = len(asserts)
+    # 【KEY-116】断言表全量约 4,500 万行：按批流式读 CSV + executemany，内存恒定
+    fa_path = os.path.join(LIN, "field_assertion.csv")
+    fa_sql = ("INSERT OR REPLACE INTO field_assertion(assertion_id,entity_type,entity_id,field_name,"
+              "raw_value,normalized_value,source_record_id,locator,rule_id,run_id,confidence,created_at) "
+              "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+    n_fa = 0
+    if args.skip_assertions:
+        print("field_assertion = SKIP (--skip-assertions)")
+    elif os.path.isfile(fa_path):
+        with io.open(fa_path, encoding="utf-8-sig", newline="") as fh:
+            batch = []
+            for r in csv.DictReader(fh):
+                batch.append((r["assertion_id"], r["entity_type"], r["entity_id"], r["field_name"],
+                              r["raw_value"], r["normalized_value"], r["source_record_id"],
+                              r["locator"], r["rule_id"], run_id,
+                              float(r["confidence"] or 0), r["created_at"]))
+                if len(batch) >= 50000:
+                    conn.executemany(fa_sql, batch)
+                    conn.commit()
+                    n_fa += len(batch)
+                    batch = []
+            if batch:
+                conn.executemany(fa_sql, batch)
+                conn.commit()
+                n_fa += len(batch)
+    stats["field_assertion"] = n_fa
 
     CONF = os.path.join(ROOT, "data", "staging", "conflicts")
     sels = read_csv(os.path.join(CONF, "field_selection.csv"))
@@ -256,42 +366,89 @@ def main(argv=None) -> int:
     stats["release_date"] = len(rels)
 
     # ---------- reviewer / review（只装已采集 ASIN 的评论）----------
+    # 【KEY-108】40 分片共 3.4 GB / 7.9M 行，全量解压 + CSV 解析约 140 s/次，而一轮管线要建 3 次库。
+    # 同一 collected 集合（+ 分片体积/mtime）的结果可复用：首次扫描时把按 ASIN 过滤后的行落成 extract，
+    # 后续直接读 extract（两个数量级更小），避免重复解压 3.4 GB。
     parts = sorted(f for f in os.listdir(REV) if f.startswith("part-") and f.endswith(".csv.gz"))
     seq = 0
     used_parts = 0
-    for name in parts:
+    cache_path = os.path.join(REV, "_extract", "collected_%s.csv.gz" % _extract_key(collected, parts))
+    # 【KEY-121】优先用 extract 步骤钉住的那份（同一轮管线内稳定命中）
+    pin_path = os.path.join(REV, "_extract", "current.json")
+    if not args.rebuild_extract and os.path.isfile(pin_path):
+        try:
+            with io.open(pin_path, encoding="utf-8") as fh:
+                pinned = os.path.join(REV, "_extract", json.load(fh)["key"])
+            if os.path.isfile(pinned):
+                cache_path = pinned
+        except (OSError, ValueError, KeyError):
+            pass
+    if os.path.isfile(cache_path) and not args.rebuild_extract:
+        print("review_extract   = cache hit (%s)" % os.path.basename(cache_path))
+        src_iter = _read_extract(cache_path)
+    else:
+        print("review_extract   = scanning %d parts -> %s" % (len(parts), os.path.basename(cache_path)))
+        src_iter = _scan_parts(parts, collected, cache_path)
+    batch_rv, batch_ub = [], []
+    last_part = None
+    for name, cols in src_iter:
         if args.limit_reviews and seq >= args.limit_reviews:
             break
-        path = os.path.join(REV, name)
-        batch_rv, batch_ub = [], []
-        with gzip.open(path, "rt", encoding="utf-8", newline="") as fh:
-            for rec in csv.DictReader(fh):
-                asin = rec["asin"]
-                if asin not in collected:
-                    continue
-                review_id = rid("RV", asin, rec["record_index"])
-                batch_ub.append((rec["user_id"], rec["profile_name"]))
-                batch_rv.append((review_id, asin, rec["user_id"],
-                                 float(rec["score"]) if rec["score"] else None,
-                                 int(rec["review_time_epoch"]) if rec["review_time_epoch"] else None,
-                                 rec["review_time_iso"] or None,
-                                 int(rec["helpful_num"]) if rec["helpful_num"] else None,
-                                 int(rec["helpful_den"]) if rec["helpful_den"] else None,
-                                 rec["summary"], rec["text"], int(rec["summary_len"] or 0),
-                                 int(rec["text_len"] or 0), int(rec["record_index"]), name))
-                seq += 1
-                if args.limit_reviews and seq >= args.limit_reviews:
-                    break
+        if name != last_part:
+            if last_part is not None:
+                used_parts += 1
+            last_part = name
+        asin = cols[1]
+        batch_ub.append((cols[2], cols[3]))
+        batch_rv.append((rid("RV", asin, cols[13]), asin, cols[2],
+                         float(cols[4]) if cols[4] else None,
+                         int(cols[5]) if cols[5] else None,
+                         cols[6] or None,
+                         int(cols[7]) if cols[7] else None,
+                         int(cols[8]) if cols[8] else None,
+                         cols[9], cols[10], int(cols[11] or 0), int(cols[12] or 0),
+                         int(cols[13]), name))
+        seq += 1
+        if len(batch_rv) >= 20000:
+            conn.executemany("INSERT OR IGNORE INTO reviewer(reviewer_id,profile_name) VALUES(?,?)",
+                             batch_ub)
+            conn.executemany(
+                "INSERT OR REPLACE INTO review(review_id,product_id,reviewer_id,score,review_time_epoch,"
+                "review_time_iso,helpful_num,helpful_den,summary,text,summary_len,text_len,record_index,"
+                "part_file) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch_rv)
+            conn.commit()
+            batch_rv, batch_ub = [], []
+    if batch_rv:
         conn.executemany("INSERT OR IGNORE INTO reviewer(reviewer_id,profile_name) VALUES(?,?)", batch_ub)
         conn.executemany(
             "INSERT OR REPLACE INTO review(review_id,product_id,reviewer_id,score,review_time_epoch,"
             "review_time_iso,helpful_num,helpful_den,summary,text,summary_len,text_len,record_index,"
             "part_file) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch_rv)
-        used_parts += 1
         conn.commit()
+    if last_part is not None:
+        used_parts += 1
     stats["review"] = seq
     stats["parts_scanned"] = used_parts
+    # 【KEY-108】只保留最近 3 份 extract（采集中 collected 集合会变，旧键自动淘汰）
+    try:
+        ex = os.path.join(REV, "_extract")
+        olds = sorted((os.path.join(ex, f) for f in os.listdir(ex) if f.endswith(".csv.gz")),
+                      key=os.path.getmtime)
+        for p in olds[:-3]:
+            os.remove(p)
+    except OSError:
+        pass
     stats["reviewer"] = conn.execute("SELECT COUNT(*) FROM reviewer").fetchone()[0]
+
+    # 【KEY-107】装载完重建索引 + 收集统计（顺序与原 schema 一致，便于 verify 比对）
+    for sql in idx_sql:
+        conn.execute(sql)
+    conn.commit()
+    try:
+        conn.execute("ANALYZE")
+        conn.commit()
+    except sqlite3.Error:
+        pass
 
     conn.execute("UPDATE etl_run SET status=?, finished_at=?, note=? WHERE run_id=?",
                  ("ok", now(), json.dumps(stats, ensure_ascii=False), run_id))
@@ -305,6 +462,12 @@ def main(argv=None) -> int:
     for k, v in stats.items():
         print("%-26s = %s" % (k, v))
     print("target_db = %s" % args.db)
+    # 构建完成后恢复常规 journal 模式，避免产物在别的进程里以 OFF 运行
+    try:
+        conn.execute("PRAGMA journal_mode = DELETE")
+        conn.execute("PRAGMA locking_mode = NORMAL")
+    except sqlite3.Error:
+        pass
     conn.close()
     return 0
 

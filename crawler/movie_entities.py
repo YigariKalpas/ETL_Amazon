@@ -216,19 +216,41 @@ def main(argv=None) -> int:
         toks = {t for t in items[k]["norm"].split() if len(t) >= 3}
         for t in toks:
             block_index[t].append(k)
+    # 【KEY-122】全量规模下的候选预算：按"每个 token 产生的对子数"而不是成员数设阈值，
+    # 并对总候选数设上限，避免 25 万商品时内存与 difflib 时间爆炸。
+    MAX_PAIRS_PER_TOKEN = 20000
+    MAX_CANDIDATES = 2_000_000
     cand = set()
+
+    # 【KEY-122】先做"标准标题完全相同"的分组：这是自动合并的主要来源，
+    # 不能因为标题里含有高频词（the/dvd…）被跳过而漏掉。
+    by_norm = defaultdict(list)
+    for k in keys:
+        if items[k]["norm"]:
+            by_norm[items[k]["norm"]].append(k)
+    exact_pairs = 0
+    for ms in by_norm.values():
+        if len(ms) < 2:
+            continue
+        for i in range(len(ms)):
+            for j in range(i + 1, len(ms)):
+                cand.add((ms[i], ms[j]))
+                exact_pairs += 1
+
     skipped_hot = 0
     for tok, members in block_index.items():
         if len(members) < 2:
             continue
-        if len(members) > 200:
+        if len(members) * (len(members) - 1) // 2 > MAX_PAIRS_PER_TOKEN:
             skipped_hot += 1
             continue
+        if len(cand) >= MAX_CANDIDATES:
+            break
         for i in range(len(members)):
             for j in range(i + 1, len(members)):
                 cand.add((members[i], members[j]))
-    print("candidate_pairs   = %d (blocks=%d, skipped_hot=%d)"
-          % (len(cand), len(block_index), skipped_hot))
+    print("candidate_pairs   = %d (blocks=%d, skipped_hot=%d, exact_same_norm=%d)"
+          % (len(cand), len(block_index), skipped_hot, exact_pairs))
 
     decisions = []
     for a_asin, b_asin in sorted(cand):

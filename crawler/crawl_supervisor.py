@@ -42,7 +42,8 @@ def read_pending():
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--delay", type=float, default=3.0)
+    # 【KEY-103】实测：站点按请求预算限流，3s 只能拿到约 133 次，10s 约 190 次
+    ap.add_argument("--delay", type=float, default=10.0)
     ap.add_argument("--concurrency", type=int, default=2)
     ap.add_argument("--batch", type=int, default=200)
     ap.add_argument("--min-free-gb", type=float, default=20.0)
