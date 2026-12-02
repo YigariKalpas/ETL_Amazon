@@ -129,3 +129,8 @@ credentials.json
 # 敏感/临时：代理订阅与外部生成的草稿
 /docs/代理.txt
 /docs/gemini-code-*.py
+# 一次性补丁/草稿脚本（不纳入版本库）
+/crawler/_patch*.py
+/crawler/_fix_report*.py
+/crawler/_rebind.py
+/crawler/_revert_hist.py
