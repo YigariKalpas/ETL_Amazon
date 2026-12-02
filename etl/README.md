@@ -13,7 +13,7 @@
 
 | 层 | 文件 | 职责 |
 |---|---|---|
-| 作业层 | j_etl_pipeline.kjb | 串起 12 个步骤、定义成功/失败分支、写执行日志 |
+| 作业层 | j_etl_pipeline.kjb | 串起 14 个步骤、定义成功/失败分支、写执行日志 |
 | 步骤层 | steps/NN_*.cmd | 每步一个 ASCII 包装，调用对应 Python 脚本并透传退出码 |
 | 实现层 | crawler/*.py | 真实逻辑（解析、分类、实体、血缘、去重、落库） |
 
@@ -27,22 +27,24 @@
           02_classify     │  任一步失败
           03_movie_entities│  ────────> Failure（写入日志并结束）
           04_person_entities
-          05_field_assertions
-          06_build_target
-          07_release_dates
-          08_field_conflicts
-          09_dedup_reviews
-          10_build_target2
-          11_load_pg
-          12_verify_target ─> Success
+          05_extract_reviews   (物化评论 extract，供后续 3 次建库共用)
+          06_build_target0     (--skip-assertions，供 lineage 读取 review)
+          07_field_assertions
+          08_build_target1     (--skip-assertions，供 release/conflicts/dedup)
+          09_release_dates
+          10_field_conflicts
+          11_dedup_reviews
+          12_build_target2     (最终态，装载 4,500 万行断言)
+          13_load_pg
+          14_verify_target ─> Success
 
 失败分支：SHELL 项设置 `<failOnError>Y` 语义（非 0 退出即算失败），
 每个步骤都有一条 `evaluation=N` 的跳转到 Failure。
 
-**例外（PG 非阻断）**：`11_load_pg` 失败不再中断整条作业——它有一条专门的失败跳转到 `WARN_pg_unavailable`（DUMMY 节点），该节点再无条件跳回 `12_verify_target`。这样 PostgreSQL 不可用时 SQLite 侧仍完成建表、去重与自检，避免「PG 挂掉导致整轮 ETL 失败」的连锁损失。
+**例外（PG 非阻断）**：`13_load_pg` 失败不再中断整条作业——它有一条专门的失败跳转到 `WARN_pg_unavailable`（DUMMY 节点），该节点再无条件跳回 `14_verify_target`。这样 PostgreSQL 不可用时 SQLite 侧仍完成建表、去重与自检，避免「PG 挂掉导致整轮 ETL 失败」的连锁损失。
 
-    Start → ... → 10_build_target2 → 11_load_pg ─(成功)→ 12_verify_target
-                                        └─(失败)→ WARN_pg_unavailable → 12_verify_target
+    Start → ... → 12_build_target2 → 13_load_pg ─(成功)→ 14_verify_target
+                                        └─(失败)→ WARN_pg_unavailable → 14_verify_target
 
 ## 三、参数
 
@@ -71,7 +73,7 @@
     # 冒烟：只跑一步校验，验证作业/Shell/分支接线（约 1 秒）
     scripts\pdi.cmd kitchen /file:E:\ETL_Amazon\etl\jobs\j_smoke.kjb
 
-    # 全量：跑完 12 步（约 10-15 分钟，取决于采集与评论量）
+    # 全量：跑完 14 步（热启动约 1 分钟；extract 需重建时约 4 分钟）
     scripts\pdi.cmd kitchen /file:E:\ETL_Amazon\etl\jobs\j_etl_pipeline.kjb
 
     # 修改流程后重新生成（步骤清单在 crawler/gen_kettle_job.py 的 STEPS）

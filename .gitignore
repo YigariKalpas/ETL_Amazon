@@ -126,3 +126,6 @@ credentials.json
 # 看板 HTML 需要入库
 !/dashboard/*.html
 !/dashboard/**/*.html
+# 敏感/临时：代理订阅与外部生成的草稿
+/docs/代理.txt
+/docs/gemini-code-*.py

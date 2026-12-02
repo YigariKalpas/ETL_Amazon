@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <job>
   <name>j_etl_pipeline</name>
-  <description>Amazon ETL: parse -> classify -> entities -> persons -> lineage -> dedup -> target -> PG</description>
+  <description>Amazon ETL: parse -> classify -> entities -> persons -> extract -> target0 -> lineage -> target1 -> release -> conflicts -> dedup -> target2 -> PG -> verify</description>
   <extended_description/>
   <job_version/>
   <job_status>0</job_status>
@@ -147,14 +147,14 @@
       <yloc>260</yloc>
     </entry>
     <entry>
-      <name>05_field_assertions</name>
+      <name>05_extract_reviews</name>
       <description/>
       <type>SHELL</type>
-      <filename>${PROJECT_ROOT}/etl/jobs/steps/05_field_assertions.cmd</filename>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/05_extract_reviews.cmd</filename>
       <arg_from_previous>N</arg_from_previous>
       <exec_per_row>N</exec_per_row>
       <set_logfile>Y</set_logfile>
-      <logfile>${PROJECT_ROOT}/logs/pdi_05_field_assertions.log</logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_05_extract_reviews.log</logfile>
       <logext/>
       <add_date>N</add_date>
       <add_time>N</add_time>
@@ -166,14 +166,14 @@
       <yloc>260</yloc>
     </entry>
     <entry>
-      <name>06_build_target</name>
+      <name>06_build_target0</name>
       <description/>
       <type>SHELL</type>
-      <filename>${PROJECT_ROOT}/etl/jobs/steps/06_build_target.cmd</filename>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/06_build_target0.cmd</filename>
       <arg_from_previous>N</arg_from_previous>
       <exec_per_row>N</exec_per_row>
       <set_logfile>Y</set_logfile>
-      <logfile>${PROJECT_ROOT}/logs/pdi_06_build_target.log</logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_06_build_target0.log</logfile>
       <logext/>
       <add_date>N</add_date>
       <add_time>N</add_time>
@@ -185,14 +185,14 @@
       <yloc>260</yloc>
     </entry>
     <entry>
-      <name>07_release_dates</name>
+      <name>07_field_assertions</name>
       <description/>
       <type>SHELL</type>
-      <filename>${PROJECT_ROOT}/etl/jobs/steps/07_release_dates.cmd</filename>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/07_field_assertions.cmd</filename>
       <arg_from_previous>N</arg_from_previous>
       <exec_per_row>N</exec_per_row>
       <set_logfile>Y</set_logfile>
-      <logfile>${PROJECT_ROOT}/logs/pdi_07_release_dates.log</logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_07_field_assertions.log</logfile>
       <logext/>
       <add_date>N</add_date>
       <add_time>N</add_time>
@@ -204,14 +204,14 @@
       <yloc>400</yloc>
     </entry>
     <entry>
-      <name>08_field_conflicts</name>
+      <name>08_build_target1</name>
       <description/>
       <type>SHELL</type>
-      <filename>${PROJECT_ROOT}/etl/jobs/steps/08_field_conflicts.cmd</filename>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/08_build_target1.cmd</filename>
       <arg_from_previous>N</arg_from_previous>
       <exec_per_row>N</exec_per_row>
       <set_logfile>Y</set_logfile>
-      <logfile>${PROJECT_ROOT}/logs/pdi_08_field_conflicts.log</logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_08_build_target1.log</logfile>
       <logext/>
       <add_date>N</add_date>
       <add_time>N</add_time>
@@ -223,14 +223,14 @@
       <yloc>400</yloc>
     </entry>
     <entry>
-      <name>09_dedup_reviews</name>
+      <name>09_release_dates</name>
       <description/>
       <type>SHELL</type>
-      <filename>${PROJECT_ROOT}/etl/jobs/steps/09_dedup_reviews.cmd</filename>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/09_release_dates.cmd</filename>
       <arg_from_previous>N</arg_from_previous>
       <exec_per_row>N</exec_per_row>
       <set_logfile>Y</set_logfile>
-      <logfile>${PROJECT_ROOT}/logs/pdi_09_dedup_reviews.log</logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_09_release_dates.log</logfile>
       <logext/>
       <add_date>N</add_date>
       <add_time>N</add_time>
@@ -242,14 +242,14 @@
       <yloc>400</yloc>
     </entry>
     <entry>
-      <name>10_build_target2</name>
+      <name>10_field_conflicts</name>
       <description/>
       <type>SHELL</type>
-      <filename>${PROJECT_ROOT}/etl/jobs/steps/10_build_target2.cmd</filename>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/10_field_conflicts.cmd</filename>
       <arg_from_previous>N</arg_from_previous>
       <exec_per_row>N</exec_per_row>
       <set_logfile>Y</set_logfile>
-      <logfile>${PROJECT_ROOT}/logs/pdi_10_build_target2.log</logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_10_field_conflicts.log</logfile>
       <logext/>
       <add_date>N</add_date>
       <add_time>N</add_time>
@@ -261,14 +261,14 @@
       <yloc>540</yloc>
     </entry>
     <entry>
-      <name>11_load_pg</name>
+      <name>11_dedup_reviews</name>
       <description/>
       <type>SHELL</type>
-      <filename>${PROJECT_ROOT}/etl/jobs/steps/11_load_pg.cmd</filename>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/11_dedup_reviews.cmd</filename>
       <arg_from_previous>N</arg_from_previous>
       <exec_per_row>N</exec_per_row>
       <set_logfile>Y</set_logfile>
-      <logfile>${PROJECT_ROOT}/logs/pdi_11_load_pg.log</logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_11_dedup_reviews.log</logfile>
       <logext/>
       <add_date>N</add_date>
       <add_time>N</add_time>
@@ -280,14 +280,14 @@
       <yloc>540</yloc>
     </entry>
     <entry>
-      <name>12_verify_target</name>
+      <name>12_build_target2</name>
       <description/>
       <type>SHELL</type>
-      <filename>${PROJECT_ROOT}/etl/jobs/steps/12_verify_target.cmd</filename>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/12_build_target2.cmd</filename>
       <arg_from_previous>N</arg_from_previous>
       <exec_per_row>N</exec_per_row>
       <set_logfile>Y</set_logfile>
-      <logfile>${PROJECT_ROOT}/logs/pdi_12_verify_target.log</logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_12_build_target2.log</logfile>
       <logext/>
       <add_date>N</add_date>
       <add_time>N</add_time>
@@ -297,6 +297,44 @@
       <nr>0</nr>
       <xloc>740</xloc>
       <yloc>540</yloc>
+    </entry>
+    <entry>
+      <name>13_load_pg</name>
+      <description/>
+      <type>SHELL</type>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/13_load_pg.cmd</filename>
+      <arg_from_previous>N</arg_from_previous>
+      <exec_per_row>N</exec_per_row>
+      <set_logfile>Y</set_logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_13_load_pg.log</logfile>
+      <logext/>
+      <add_date>N</add_date>
+      <add_time>N</add_time>
+      <loglevel>Basic</loglevel>
+      <parallel>N</parallel>
+      <draw>Y</draw>
+      <nr>0</nr>
+      <xloc>300</xloc>
+      <yloc>680</yloc>
+    </entry>
+    <entry>
+      <name>14_verify_target</name>
+      <description/>
+      <type>SHELL</type>
+      <filename>${PROJECT_ROOT}/etl/jobs/steps/14_verify_target.cmd</filename>
+      <arg_from_previous>N</arg_from_previous>
+      <exec_per_row>N</exec_per_row>
+      <set_logfile>Y</set_logfile>
+      <logfile>${PROJECT_ROOT}/logs/pdi_14_verify_target.log</logfile>
+      <logext/>
+      <add_date>N</add_date>
+      <add_time>N</add_time>
+      <loglevel>Basic</loglevel>
+      <parallel>N</parallel>
+      <draw>Y</draw>
+      <nr>0</nr>
+      <xloc>520</xloc>
+      <yloc>680</yloc>
     </entry>
     <entry>
       <name>WARN_pg_unavailable</name>
@@ -394,7 +432,7 @@
     </hop>
     <hop>
       <from>04_person_entities</from>
-      <to>05_field_assertions</to>
+      <to>05_extract_reviews</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
@@ -402,7 +440,7 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>05_field_assertions</from>
+      <from>05_extract_reviews</from>
       <to>Failure</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -411,8 +449,8 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>05_field_assertions</from>
-      <to>06_build_target</to>
+      <from>05_extract_reviews</from>
+      <to>06_build_target0</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
@@ -420,7 +458,7 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>06_build_target</from>
+      <from>06_build_target0</from>
       <to>Failure</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -429,8 +467,8 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>06_build_target</from>
-      <to>07_release_dates</to>
+      <from>06_build_target0</from>
+      <to>07_field_assertions</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
@@ -438,7 +476,7 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>07_release_dates</from>
+      <from>07_field_assertions</from>
       <to>Failure</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -447,8 +485,8 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>07_release_dates</from>
-      <to>08_field_conflicts</to>
+      <from>07_field_assertions</from>
+      <to>08_build_target1</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
@@ -456,7 +494,7 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>08_field_conflicts</from>
+      <from>08_build_target1</from>
       <to>Failure</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -465,8 +503,8 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>08_field_conflicts</from>
-      <to>09_dedup_reviews</to>
+      <from>08_build_target1</from>
+      <to>09_release_dates</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
@@ -474,7 +512,7 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>09_dedup_reviews</from>
+      <from>09_release_dates</from>
       <to>Failure</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -483,8 +521,8 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>09_dedup_reviews</from>
-      <to>10_build_target2</to>
+      <from>09_release_dates</from>
+      <to>10_field_conflicts</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
@@ -492,7 +530,7 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>10_build_target2</from>
+      <from>10_field_conflicts</from>
       <to>Failure</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -501,8 +539,8 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>10_build_target2</from>
-      <to>11_load_pg</to>
+      <from>10_field_conflicts</from>
+      <to>11_dedup_reviews</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
@@ -510,7 +548,43 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>11_load_pg</from>
+      <from>11_dedup_reviews</from>
+      <to>Failure</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>N</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>11_dedup_reviews</from>
+      <to>12_build_target2</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>12_build_target2</from>
+      <to>Failure</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>N</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>12_build_target2</from>
+      <to>13_load_pg</to>
+      <from_nr>0</from_nr>
+      <to_nr>0</to_nr>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>13_load_pg</from>
       <to>WARN_pg_unavailable</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -519,8 +593,8 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>11_load_pg</from>
-      <to>12_verify_target</to>
+      <from>13_load_pg</from>
+      <to>14_verify_target</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
@@ -528,7 +602,7 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>12_verify_target</from>
+      <from>14_verify_target</from>
       <to>Failure</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -537,7 +611,7 @@
       <unconditional>N</unconditional>
     </hop>
     <hop>
-      <from>12_verify_target</from>
+      <from>14_verify_target</from>
       <to>Success</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
@@ -547,7 +621,7 @@
     </hop>
     <hop>
       <from>WARN_pg_unavailable</from>
-      <to>12_verify_target</to>
+      <to>14_verify_target</to>
       <from_nr>0</from_nr>
       <to_nr>0</to_nr>
       <enabled>Y</enabled>
