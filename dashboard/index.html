@@ -1,0 +1,106 @@
+<!DOCTYPE html><html lang=zh-CN><head><meta charset=utf-8>
+<title>ETL 全链路控制台</title>
+<style>
+:root{--bg:#0b1220;--panel:#121a2b;--line:#1f2b45;--fg:#e2e8f0;--sub:#8aa0bf;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+header{padding:20px 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+h1{font-size:20px;margin:0}.sub{color:var(--sub);font-size:12px}
+main{padding:20px 28px;max-width:1280px;margin:0 auto}
+section{margin-bottom:26px}h2{font-size:15px;color:#9fb3d1;margin:0 0 12px;font-weight:600;letter-spacing:.5px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card .k{color:var(--sub);font-size:12px}.card .v{font-size:22px;font-weight:700;margin:4px 0}
+.card .s{color:var(--sub);font-size:11px}
+.bar{position:relative;background:#0f172a;border:1px solid var(--line);border-radius:6px;height:26px;margin:6px 0;overflow:hidden}
+.bar span{position:absolute;left:0;top:0;bottom:0;opacity:.55}.bar em{position:relative;font-style:normal;font-size:12px;padding-left:8px;line-height:26px}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stage{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:8px;padding:10px 12px}
+.stage.warn{border-left-color:var(--warn)}.stage .sn{color:var(--sub);font-size:12px}
+.stage .sv{font-size:18px;font-weight:700}.stage .sd{color:var(--sub);font-size:11px}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}
+th{color:var(--sub);font-weight:600;background:#0f172a}
+pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12px;color:#c7d2e0}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line)}
+.pill.ok{color:var(--ok);border-color:#14532d}.pill.warn{color:var(--warn);border-color:#78350f}.pill.bad{color:var(--bad);border-color:#7f1d1d}
+a{color:#7dd3fc;text-decoration:none}a:hover{text-decoration:underline}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+</style></head><body>
+<header><div><h1>Amazon 电影 ETL · 全链路控制台</h1><div class="sub">生成于 2026-11-12 13:31:12 ｜ 数据只读 ｜ 刷新页面即可更新</div></div><div class="sub">手动刷新</div></header>
+<main>
+<section><h2>关键指标</h2><div class=cards>
+<div class="card"><div class="k">成功页面</div><div class="v">6443</div><div class="s">占全部产品 2.55%</div></div>
+<div class="card"><div class="k">状态行</div><div class="v">7725</div><div class="s">not_found 793 / parse_failed 486</div></div>
+<div class="card"><div class="k">快照</div><div class="v">7723</div><div class="s">1429.3 MB</div></div>
+<div class="card"><div class="k">作品实体</div><div class="v">5769</div><div class="s">识别率 2.28%</div></div>
+<div class="card"><div class="k">评论入库</div><div class="v">198146</div><div class="s">去重映射 39132</div></div>
+<div class="card"><div class="k">字段断言</div><div class="v">652913</div><div class="s">字段选择 11538</div></div>
+</div></section>
+<section><h2>目标进度</h2>
+<div class="bar" style="height:34px"><span style="width:64.4%;background:#38bdf8"></span><em>6443 / 10000 成功页（64.4%）｜剩余 3557</em></div>
+</section>
+<section><h2>按天产出（最近 14 天）</h2><table><tr><th>日期</th><th>请求</th><th>成功</th><th>成功率</th><th>柱</th></tr>
+<tr><td>2026-11-12</td><td>340</td><td>270</td><td>79%</td><td><span style="display:inline-block;height:10px;width:32%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-11-11</td><td>994</td><td>841</td><td>85%</td><td><span style="display:inline-block;height:10px;width:100%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-11-07</td><td>111</td><td>93</td><td>84%</td><td><span style="display:inline-block;height:10px;width:11%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-11-06</td><td>800</td><td>665</td><td>83%</td><td><span style="display:inline-block;height:10px;width:79%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-11-05</td><td>504</td><td>422</td><td>84%</td><td><span style="display:inline-block;height:10px;width:50%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-11-04</td><td>603</td><td>515</td><td>85%</td><td><span style="display:inline-block;height:10px;width:61%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-11-03</td><td>140</td><td>115</td><td>82%</td><td><span style="display:inline-block;height:10px;width:14%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-11-01</td><td>337</td><td>290</td><td>86%</td><td><span style="display:inline-block;height:10px;width:34%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-10-31</td><td>432</td><td>362</td><td>84%</td><td><span style="display:inline-block;height:10px;width:43%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-10-30</td><td>319</td><td>259</td><td>81%</td><td><span style="display:inline-block;height:10px;width:31%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-10-29</td><td>606</td><td>501</td><td>83%</td><td><span style="display:inline-block;height:10px;width:60%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-10-28</td><td>710</td><td>593</td><td>84%</td><td><span style="display:inline-block;height:10px;width:71%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-10-27</td><td>565</td><td>463</td><td>82%</td><td><span style="display:inline-block;height:10px;width:55%;background:#4ade80;opacity:.6"></span></td></tr>
+<tr><td>2026-10-26</td><td>426</td><td>356</td><td>84%</td><td><span style="display:inline-block;height:10px;width:42%;background:#4ade80;opacity:.6"></span></td></tr>
+</table></section>
+<section><h2>采集状态分布</h2><div class="bar"><span style="width:83.4%;background:#4ade80"></span><em>success 6443（83.4%）</em></div><div class="bar"><span style="width:10.3%;background:#94a3b8"></span><em>not_found 793（10.3%）</em></div><div class="bar"><span style="width:6.3%;background:#f59e0b"></span><em>parse_failed 486（6.3%）</em></div><div class="bar"><span style="width:0.0%;background:#ef4444"></span><em>validation 1（0.0%）</em></div></section>
+<section><h2>全链路阶段（从采集到目标层）</h2><div class=stages>
+<div class="stage ok"><div class="sn">① 采集</div><div class="sv">7725</div><div class="sd">success 6443 · 最近 2026-11-12T05:23:57Z</div></div>
+<div class="stage ok"><div class="sn">② 快照</div><div class="sv">7723</div><div class="sd">1429.3 MB / 256 桶</div></div>
+<div class="stage warn"><div class="sn">③ 解析暂存</div><div class="sv">6442</div><div class="sd">缺口 1</div></div>
+<div class="stage ok"><div class="sn">④ 作品实体</div><div class="sv">5769</div><div class="sd">版本 5951</div></div>
+<div class="stage ok"><div class="sn">⑤ 人物</div><div class="sv">7026</div><div class="sd">关系 8467</div></div>
+<div class="stage ok"><div class="sn">⑥ 血缘断言</div><div class="sv">652913</div><div class="sd">选择 11538</div></div>
+<div class="stage ok"><div class="sn">⑦ 评论去重</div><div class="sv">39132</div><div class="sd">comments 198146</div></div>
+<div class="stage ok"><div class="sn">⑧ 目标层</div><div class="sv">7729</div><div class="sd">滞后 0</div></div>
+<div class="stage warn"><div class="sn">⑨ PostgreSQL</div><div class="sv">-</div><div class="sd">与 SQLite 待同步/未启动</div></div>
+</div></section>
+<section><h2>数据质量与一致性</h2><table><tr><th>检查</th><th>结果</th><th>说明</th></tr>
+<tr><td>快照缺失 / 孤儿</td><td>见 landing_compare</td><td>crawler/landing_compare.py</td></tr>
+<tr><td>success 与暂存差</td><td>1</td><td>刷新滞后，跑 run_pipeline.py 收敛</td></tr>
+<tr><td>目标层滞后</td><td>0</td><td>状态行与 source_record 之差</td></tr>
+<tr><td>质量问题</td><td>2506</td><td>404 / 模板页 / 评论字段 / 冲突候选</td></tr>
+<tr><td>合并判定</td><td>339</td><td>auto / review / reject</td></tr>
+</table></section>
+<section><h2>人工验收入口</h2><div class=two>
+<div class="card"><div class="k">抽样分类复核（audit_sample.csv）</div><div class="v">27 / 27</div><div class="s">已填 / 总数 ｜ 填 正确·分类错·字段错·无法判断</div><div class="s">文件：data/staging/audit_sample.csv</div></div>
+<div class="card"><div class="k">合并候选复核（review_queue.csv）</div><div class="v">9 / 79</div><div class="s">已填 / 总数 ｜ 填 accept 或 reject</div><div class="s">文件：data/staging/entities/review_queue.csv</div></div>
+<pre># 提交后回灌合并结果
+.venv\Scripts\python.exe crawler\movie_entities.py --apply-review data\staging\entities\review_queue_decisions.csv
+
+# 自动复算（验收必跑）
+.venv\Scripts\python.exe crawler\landing_compare.py
+.venv\Scripts\python.exe crawler\verify_snapshots.py --manifest data\crawler\collect_manifest.json
+.venv\Scripts\python.exe crawler\trace_evidence.py
+.venv\Scripts\python.exe crawler\verify_target_db.py
+.venv\Scripts\python.exe crawler\deliverable_audit.py</pre>
+<section><h2>ETL 调度历史</h2><pre>2,2026-11-05 19:47:19,2026-11-05 19:59:45,744.8,0,scheduler_pdi_002.log
+3,2026-11-05 23:59:45,2026-11-06 09:45:02,35116.1,0,scheduler_pdi_003.log
+4,2026-11-06 13:45:02,2026-11-06 13:53:57,535.1,0,scheduler_pdi_004.log
+5,2026-11-06 17:53:57,2026-11-06 18:02:42,523.8,0,scheduler_pdi_005.log
+6,2026-11-06 22:02:42,2026-11-06 22:15:31,767.2,0,scheduler_pdi_006.log
+1,2026-11-07 23:29:51,2026-11-07 23:34:31,279.3,1,scheduler_pdi_001.log</pre></section>
+<section><h2>运行日志（尾部）</h2><div class=two><div><h2>scheduler.log</h2><pre>[2026-11-07 23:13:31] scheduler start: interval=4.0h once=False
+[2026-11-07 23:13:31] run 1 start (PDI: j_etl_pipeline.kjb)
+[2026-11-07 23:29:51] scheduler start: interval=4.0h once=False
+[2026-11-07 23:29:51] run 1 start (PDI: j_etl_pipeline.kjb)
+[2026-11-07 23:34:30] run 1 end rc=1 279.3s log=scheduler_pdi_001.log
+[2026-11-07 23:34:31] next run in 4.0 h
+[2026-11-07 23:44:00] scheduler start: interval=4.0h once=False
+[2026-11-07 23:44:00] run 1 start (PDI: j_etl_pipeline.kjb)</pre></div><div><h2>forever_loop.log</h2><pre>[2026-11-12 00:20:24] round 1 start (success=5818)
+[2026-11-12 00:36:02] round 1 end: rc=1 gain=75 success=5893
+[2026-11-12 00:37:02] round 2 start (success=5893)
+[2026-11-12 09:01:02] round 2 end: rc=0 gain=280 success=6173
+[2026-11-12 09:02:02] round 3 start (success=6173)</pre></div></div><div class=sub>最新波次：wave_099.log</div></section>

@@ -134,3 +134,6 @@ credentials.json
 /crawler/_fix_report*.py
 /crawler/_rebind.py
 /crawler/_revert_hist.py
+# Spark 本地元数据与提交包
+/metastore_db/
+/submit/
