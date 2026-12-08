@@ -29,6 +29,8 @@ import re
 import sys
 from collections import Counter, defaultdict
 
+from name_filters import is_valid_person
+
 ROOT = r"E:\ETL_Amazon"
 STAGING = os.path.join(ROOT, "data", "staging", "product_pages")
 PMC = os.path.join(ROOT, "data", "staging", "entities", "product_movie.csv")
@@ -70,6 +72,7 @@ def main(argv=None) -> int:
     people = defaultdict(lambda: {
         "raw": Counter(), "movies": set(), "roles": Counter(), "products": set(),
     })
+    skipped_names = 0
     for name in os.listdir(args.staging):
         if not name.endswith(".json"):
             continue
@@ -80,6 +83,10 @@ def main(argv=None) -> int:
         for idx, p in enumerate(rec.get("people_raw") or []):
             raw = (p.get("name_raw") or "").strip()
             if not raw:
+                continue
+            # 清洗：占位名/公司名/单名碎片一律不进 person/movie_person
+            if not is_valid_person(raw):
+                skipped_names += 1
                 continue
             key = norm_name(raw)
             if not key:
@@ -92,6 +99,7 @@ def main(argv=None) -> int:
                 e["movies"].add(movie_id)
 
     print("distinct_names   = %d" % len(people))
+    print("skipped_names    = %d" % skipped_names)
 
     persons, aliases, links = [], [], []
     pid_of = {}

@@ -116,10 +116,18 @@ def parse_detail(txt: str) -> dict:
 
 
 def parse_people(byline: str):
-    """从 byline_info 抽取演职员。注意：页面多为截断显示，需记录隐藏人数。"""
+    """从 byline_info 抽取演职员。注意：页面多为截断显示，需记录隐藏人数。
+
+    占位名（Various/n/a/None）、公司名与单名碎片在此过滤，避免污染下游 person/movie_person。
+    """
+    from name_filters import is_valid_person
+
     people = []
     for name, role in RE_PERSON.findall(byline or ""):
-        people.append({"name_raw": name.strip(), "role": role.lower(), "source": "bylineInfo"})
+        raw = name.strip()
+        if not is_valid_person(raw):
+            continue
+        people.append({"name_raw": raw, "role": role.lower(), "source": "bylineInfo"})
     m = RE_MORE.search(byline or "")
     return people, (int(m.group(1)) if m else 0)
 
