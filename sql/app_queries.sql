@@ -36,12 +36,14 @@ FROM movie_person mp JOIN person p ON p.person_id = mp.person_id
 WHERE mp.role = 'actor' AND (:name IS NULL OR p.canonical_name = :name)
 GROUP BY p.canonical_name ORDER BY movies DESC LIMIT 20;
 
--- E1 关系：经常合作的演员与导演
+-- E1 关系：经常合作的演员与导演（排除自导自演同一人 + 占位名）
 SELECT a.canonical_name AS actor, d.canonical_name AS director, COUNT(DISTINCT ma.movie_id) AS together
 FROM movie_person ma
-JOIN movie_person md ON md.movie_id = ma.movie_id
+JOIN movie_person md ON md.movie_id = ma.movie_id AND md.person_id <> ma.person_id
 JOIN person a ON a.person_id = ma.person_id AND ma.role = 'actor'
 JOIN person d ON d.person_id = md.person_id AND md.role = 'director'
+WHERE a.canonical_name NOT IN ('Various','n/a','None','Multi','Jr.','Unknown')
+  AND d.canonical_name NOT IN ('Various','n/a','None','Multi','Jr.','Unknown')
 GROUP BY a.canonical_name, d.canonical_name ORDER BY together DESC LIMIT 20;
 
 -- F1 类型：每种类型有多少版本
