@@ -135,3 +135,14 @@ python warehouse/bench/build_dashboard.py       # 生成 dashboard/warehouse_com
 2. 项目报告补充三存储适用性、优化前后、数据质量、血缘场景章节；
 3. 答辩 PPT（组员与分工）；
 4. 有条件时在集群补测 Spark 基准。
+
+## 10. 2026-12-08 增补（测试用例 / 查询程序 / 设计说明 / PPT / 控制台）
+
+| 交付物 | 路径 | 说明 |
+|---|---|---|
+| 表级测试用例 | tests/test_tables.py、tests/report.md | 19 表 40 条断言全部 PASS，1 条 INFO 记录口径差异 |
+| 8 类查询程序 | sql/app_queries.sql、warehouse/bench/run_app_queries.py | 13 条查询，结果与耗时写入 results_app.csv |
+| 存储设计说明 | docs/数据存储设计说明.md | 三存储协同、逻辑/物理模型、优化、适用性、测试 |
+| 主报告增补 | docs/主报告.md（21–25 章） | 三存储、性能对比、治理/血缘、测试、查询程序 |
+| 答辩 PPT | docs/答辩PPT.pptx（14 页） | 架构、模型、基准、优化、治理、分工 |
+| 查询控制台 | dashboard/server.py + console.html | 页面内执行 SQLite/图 Cypher（Spark 取预跑），返回耗时并画图 |
