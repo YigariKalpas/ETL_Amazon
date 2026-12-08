@@ -18,7 +18,14 @@ PLACEHOLDERS = {
 COMPANY_RE = re.compile(
     r"\b(corporation|corp\.?|inc\.?|ltd\.?|llc|studios?|productions?|"
     r"entertainment|pictures?|films?|media|company|records|presents|"
-    r"distributors?|releasing|home video|interactive)\b", re.I)
+    r"distributors?|releasing|home video|interactive|cinema|video|"
+    r"deviants|collective|ensemble|orchestra|band|quartet|players)\b", re.I)
+
+# 明确的品牌/机构名（仅靠后缀判断不够）
+BRAND_STOP = {
+    "sinister cinema", "standard deviants", "cerebellum corporation",
+    "just the facts", "the standard deviants", "various artists",
+}
 
 # 允许的“单名”（真正常用的艺名/单名），避免误杀
 MONONYM_ALLOW = {"cher", "madonna", "beyonce", "prince", "sting", "bono", "eminem"}
@@ -41,6 +48,8 @@ def is_valid_person(raw: str) -> bool:
     if low.startswith("http") or "@" in s:
         return False
     if COMPANY_RE.search(s):
+        return False
+    if low in BRAND_STOP:
         return False
     toks = [t for t in re.split(r"[\s]+", s) if t]
     if len(toks) == 1:
