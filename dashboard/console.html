@@ -3,65 +3,83 @@
 <meta charset="utf-8">
 <title>三存储查询控制台</title>
 <style>
-body{font-family:"Microsoft YaHei",Segoe UI,sans-serif;margin:24px;background:#f8fafc;color:#0f172a}
-h1{font-size:20px}
-.ctl{background:#fff;padding:12px 16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:14px}
+body{font-family:"Microsoft YaHei",Segoe UI,sans-serif;margin:22px;background:#f8fafc;color:#0f172a}
+h1{font-size:20px;margin:0 0 10px}
+.ctl{background:#fff;padding:12px 16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:12px}
 select,button{font-size:14px;padding:6px 10px;margin-right:8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff}
 button{background:#4f46e5;color:#fff;border:none;cursor:pointer}
 button:hover{background:#4338ca}
+button.ghost{background:#fff;color:#4f46e5;border:1px solid #c7d2fe}
 table{border-collapse:collapse;background:#fff;width:100%;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 th,td{border-bottom:1px solid #e2e8f0;padding:6px 10px;font-size:13px;text-align:left}
 th{background:#eef2ff}
-.bar{height:18px;background:#22c55e;border-radius:3px;display:inline-block;vertical-align:middle}
+.bar{height:16px;border-radius:3px;display:inline-block;vertical-align:middle}
 .meta{color:#475569;font-size:13px;margin:8px 0}
+.err{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13px;display:none}
 </style>
-<h1>三存储查询控制台（SQLite / 图 Cypher / Spark 预跑）</h1>
+<h1>三存储查询控制台</h1>
 <div class="ctl">
   <label>查询：</label>
-  <select id="qid">
-    <option value="Q05">Q05 按导演统计 Top20</option>
-    <option value="Q06">Q06 按演员统计 Top20</option>
-    <option value="Q07">Q07 演员-导演合作 Top20</option>
-    <option value="Q04">Q04 版本数 Top20</option>
-    <option value="Q08">Q08 按分类统计</option>
-    <option value="Q01">Q01 按年统计电影数</option>
-  </select>
-  <button onclick="run('sqlite')">执行 SQLite</button>
-  <button onclick="run('graph')">执行 图(Cypher)</button>
-  <button onclick="run('spark')">查看 Spark 预跑</button>
+  <select id="qid"></select>
+  <button onclick="run('sqlite')">SQLite</button>
+  <button onclick="run('graph')">图 Cypher</button>
+  <button onclick="run('spark')">Spark(预跑)</button>
+  <button class="ghost" onclick="runAll()">三存储对比</button>
 </div>
-<div class="meta" id="meta">选择查询后点击执行。</div>
+<div class="meta" id="meta">选择查询后点击执行；Q07 已排除“同一人兼任演员与导演”。</div>
+<div class="err" id="err"></div>
 <div class="ctl" id="chart"></div>
 <table id="tbl"></table>
 <script>
 const MS = {};
-function renderChart() {
-  const keys = Object.keys(MS);
-  if (!keys.length) { document.getElementById('chart').innerHTML = ''; return; }
-  const max = Math.max(...keys.map(k => MS[k]));
-  let h = '<b>耗时对比（ms）</b><br>';
-  for (const k of keys) {
-    const w = Math.max(2, Math.round(520 * MS[k] / max));
-    h += '<div style="margin:4px 0"><span style="display:inline-block;width:70px">' + k +
-         '</span><span class="bar" style="width:' + w + 'px"></span> ' + MS[k] + ' ms</div>';
-  }
-  document.getElementById('chart').innerHTML = h;
+let NAMES = {};
+function showErr(msg){const e=document.getElementById('err');e.style.display=msg?'block':'none';e.textContent=msg||'';}
+async function loadQueries(){
+  const r = await fetch('/api/queries'); const d = await r.json();
+  NAMES = d;
+  const sel = document.getElementById('qid');
+  sel.innerHTML = Object.entries(d).map(([k,v])=>
+    '<option value="'+k+'">'+k+' '+v.name+'</option>').join('');
+  sel.value = 'Q07';
 }
-async function run(engine) {
+function renderChart(){
+  const keys = Object.keys(MS).filter(k => MS[k] != null);
+  if(!keys.length){document.getElementById('chart').innerHTML='';return;}
+  const max = Math.max(...keys.map(k=>MS[k]));
+  const colors = {sqlite:'#94a3b8', graph:'#6366f1', spark:'#f59e0b'};
+  let h='<b>本轮耗时对比（ms）</b><br>';
+  for(const k of keys){
+    const w = Math.max(3, Math.round(520*MS[k]/max));
+    h += '<div style="margin:4px 0"><span style="display:inline-block;width:64px">'+k+
+         '</span><span class="bar" style="width:'+w+'px;background:'+(colors[k]||'#64748b')+'"></span> '+MS[k]+' ms</div>';
+  }
+  document.getElementById('chart').innerHTML=h;
+}
+async function run(engine){
   const qid = document.getElementById('qid').value;
-  const r = await fetch('/api/query?qid=' + qid + '&engine=' + engine);
-  const d = await r.json();
-  if (d.error) { document.getElementById('meta').textContent = '错误：' + d.error; return; }
-  MS[engine] = d.ms;
-  document.getElementById('meta').textContent =
-      '查询 ' + qid + ' ｜ 引擎 ' + d.engine + ' ｜ 行数 ' + d.rows.length +
-      ' ｜ 耗时 ' + d.ms + ' ms' + (d.note ? '（' + d.note + '）' : '');
-  renderChart();
-  let h = '<tr>' + d.cols.map(c => '<th>' + c + '</th>').join('') + '</tr>';
-  for (const row of d.rows.slice(0, 20)) {
-    h += '<tr>' + row.map(v => '<td>' + (v === null ? '' : v) + '</td>').join('') + '</tr>';
-  }
-  document.getElementById('tbl').innerHTML = h;
+  showErr('');
+  const meta = document.getElementById('meta');
+  meta.textContent = '执行中：'+qid+' / '+engine+' …';
+  try{
+    const r = await fetch('/api/query?qid='+qid+'&engine='+engine);
+    const d = await r.json();
+    if(d.error){ showErr(d.error); meta.textContent = qid+' / '+engine+' 失败'; return; }
+    MS[engine] = d.ms;
+    meta.textContent = qid+' ｜ '+engine+' ｜ 行数 '+d.rows.length+' ｜ 耗时 '+d.ms+' ms'+(d.note?'（'+d.note+'）':'');
+    renderChart();
+    let h='<tr>'+d.cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
+    for(const row of d.rows.slice(0,20)){
+      h+='<tr>'+row.map(v=>'<td>'+(v===null?'':v)+'</td>').join('')+'</tr>';
+    }
+    document.getElementById('tbl').innerHTML=h;
+  }catch(e){ showErr('请求失败：'+e); }
 }
+async function runAll(){
+  for(const eng of ['sqlite','graph','spark']){
+    await run(eng);
+  }
+  renderChart();
+}
+loadQueries();
 </script>
 </html>

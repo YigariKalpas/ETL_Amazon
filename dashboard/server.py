@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
-"""本地查询服务：在界面里执行查询，返回三种存储的行数与耗时。
+"""查询控制台服务：同一组查询在 SQLite / 图(Cypher) / Spark(预跑) 上执行并计时。
 
-启动：python dashboard/server.py  → http://127.0.0.1:8765/
-接口：/api/query?qid=Q05&engine=sqlite|graph|spark
-说明：spark 引擎返回的是 warehouse/bench/results_spark.csv 中的预跑耗时（本机 Spark 启动慢，避免阻塞界面）。
+启动：.venv\\Scripts\\python.exe dashboard/server.py
+访问：http://127.0.0.1:8765/
+
+接口：
+  GET /api/health                 -> 引擎可用性与数据规模
+  GET /api/queries                -> 查询清单
+  GET /api/query?qid=Q07&engine=sqlite|graph|spark
 """
 from __future__ import annotations
 
@@ -21,52 +25,69 @@ KUZU_DB = os.path.join(ROOT, "warehouse", "graph", "amazon.kuzu")
 SPARK_CSV = os.path.join(ROOT, "warehouse", "bench", "results_spark.csv")
 PAGE = os.path.join(ROOT, "dashboard", "console.html")
 
-SQL = {
-    "Q01": ("按年统计电影数",
-            "SELECT release_year AS year, COUNT(*) AS movies FROM movie "
-            "WHERE release_year IS NOT NULL GROUP BY release_year ORDER BY year"),
-    "Q04": ("版本数 Top20",
-            "SELECT m.canonical_title, COUNT(DISTINCT e.product_id) AS editions FROM movie m "
-            "JOIN product_edition e ON e.movie_id=m.movie_id GROUP BY m.canonical_title "
-            "ORDER BY editions DESC LIMIT 20"),
-    "Q05": ("按导演统计 Top20",
-            "SELECT p.canonical_name, COUNT(DISTINCT mp.movie_id) AS movies FROM movie_person mp "
-            "JOIN person p ON p.person_id=mp.person_id WHERE mp.role='director' "
-            "GROUP BY p.canonical_name ORDER BY movies DESC LIMIT 20"),
-    "Q06": ("按演员统计 Top20",
-            "SELECT p.canonical_name, COUNT(DISTINCT mp.movie_id) AS movies FROM movie_person mp "
-            "JOIN person p ON p.person_id=mp.person_id WHERE mp.role='actor' "
-            "GROUP BY p.canonical_name ORDER BY movies DESC LIMIT 20"),
-    "Q07": ("演员-导演合作 Top20",
-            "SELECT a.canonical_name AS actor, d.canonical_name AS director, "
-            "COUNT(DISTINCT ma.movie_id) AS together FROM movie_person ma "
-            "JOIN movie_person md ON md.movie_id=ma.movie_id "
-            "JOIN person a ON a.person_id=ma.person_id AND ma.role='actor' "
-            "JOIN person d ON d.person_id=md.person_id AND md.role='director' "
-            "GROUP BY a.canonical_name, d.canonical_name ORDER BY together DESC LIMIT 20"),
-    "Q08": ("按分类统计版本数",
-            "SELECT classification, COUNT(*) AS n FROM product_edition "
-            "WHERE classification IS NOT NULL GROUP BY classification ORDER BY n DESC"),
-}
+JUNK = "('Various','n/a','None','Multi','Jr.','Unknown','Standard Deviants','Sinister Cinema')"
 
-CYPHER = {
-    "Q01": ("按年统计电影数",
-            "MATCH (m:Movie) WHERE m.year > 0 RETURN m.year AS year, count(*) AS movies ORDER BY year"),
-    "Q04": ("版本数 Top20",
-            "MATCH (m:Movie)<-[:VERSION_OF]-(e:Edition) RETURN m.title AS title, count(e) AS editions "
-            "ORDER BY editions DESC LIMIT 20"),
-    "Q05": ("按导演统计 Top20",
-            "MATCH (p:Person)-[:DIRECTED]->(m:Movie) RETURN p.name AS director, count(m) AS movies "
-            "ORDER BY movies DESC LIMIT 20"),
-    "Q06": ("按演员统计 Top20",
-            "MATCH (p:Person)-[:ACTED_IN]->(m:Movie) RETURN p.name AS actor, count(m) AS movies "
-            "ORDER BY movies DESC LIMIT 20"),
-    "Q07": ("演员-导演合作 Top20",
-            "MATCH (a:Person)-[:ACTED_IN]->(m:Movie)<-[:DIRECTED]-(d:Person) "
-            "RETURN a.name AS actor, d.name AS director, count(*) AS together "
-            "ORDER BY together DESC LIMIT 20"),
-    "Q08": ("按分类统计版本数",
-            "MATCH (e:Edition) RETURN e.classification AS classification, count(*) AS n ORDER BY n DESC"),
+QUERIES = {
+    "Q01": {"name": "按年统计电影数",
+            "sql": "SELECT release_year AS year, COUNT(*) AS movies FROM movie "
+                   "WHERE release_year IS NOT NULL GROUP BY release_year ORDER BY year",
+            "cypher": "MATCH (m:Movie) WHERE m.year > 0 RETURN m.year AS year, count(*) AS movies ORDER BY year"},
+    "Q04": {"name": "按片名查版本数 Top20",
+            "sql": "SELECT m.canonical_title AS title, COUNT(DISTINCT e.product_id) AS editions "
+                   "FROM movie m JOIN product_edition e ON e.movie_id=m.movie_id "
+                   "GROUP BY m.canonical_title ORDER BY editions DESC LIMIT 20",
+            "cypher": "MATCH (m:Movie)<-[:VERSION_OF]-(e:Edition) RETURN m.title AS title, "
+                      "count(e) AS editions ORDER BY editions DESC LIMIT 20"},
+    "Q05": {"name": "按导演统计 Top20",
+            "sql": "SELECT p.canonical_name AS director, COUNT(DISTINCT mp.movie_id) AS movies "
+                   "FROM movie_person mp JOIN person p ON p.person_id=mp.person_id "
+                   "WHERE mp.role='director' AND p.canonical_name NOT IN " + JUNK +
+                   " GROUP BY p.person_id ORDER BY movies DESC LIMIT 20",
+            "cypher": "MATCH (p:Person)-[:DIRECTED]->(m:Movie) RETURN p.name AS director, "
+                      "count(m) AS movies ORDER BY movies DESC LIMIT 20"},
+    "Q06": {"name": "按演员统计 Top20",
+            "sql": "SELECT p.canonical_name AS actor, COUNT(DISTINCT mp.movie_id) AS movies "
+                   "FROM movie_person mp JOIN person p ON p.person_id=mp.person_id "
+                   "WHERE mp.role='actor' AND p.canonical_name NOT IN " + JUNK +
+                   " GROUP BY p.person_id ORDER BY movies DESC LIMIT 20",
+            "cypher": "MATCH (p:Person)-[:ACTED_IN]->(m:Movie) RETURN p.name AS actor, "
+                      "count(m) AS movies ORDER BY movies DESC LIMIT 20"},
+    "Q07": {"name": "演员-导演合作 Top20（已排除同一人）",
+            "sql": "SELECT a.canonical_name AS actor, d.canonical_name AS director, "
+                   "COUNT(DISTINCT ma.movie_id) AS together "
+                   "FROM movie_person ma "
+                   "JOIN movie_person md ON md.movie_id = ma.movie_id AND md.person_id <> ma.person_id "
+                   "JOIN person a ON a.person_id = ma.person_id AND ma.role='actor' "
+                   "JOIN person d ON d.person_id = md.person_id AND md.role='director' "
+                   "WHERE a.canonical_name NOT IN " + JUNK +
+                   " AND d.canonical_name NOT IN " + JUNK +
+                   " GROUP BY a.person_id, d.person_id ORDER BY together DESC LIMIT 20",
+            "cypher": "MATCH (a:Person)-[:ACTED_IN]->(m:Movie)<-[:DIRECTED]-(d:Person) "
+                      "WHERE a.person_id <> d.person_id "
+                      "RETURN a.name AS actor, d.name AS director, count(*) AS together "
+                      "ORDER BY together DESC LIMIT 20"},
+    "Q08": {"name": "按分类统计版本数",
+            "sql": "SELECT classification, COUNT(*) AS n FROM product_edition "
+                   "WHERE classification IS NOT NULL GROUP BY classification ORDER BY n DESC",
+            "cypher": "MATCH (e:Edition) RETURN e.classification AS classification, count(*) AS n ORDER BY n DESC"},
+    "Q09": {"name": "评分>=3 的电影数（仅 SQL/Spark）",
+            "sql": "SELECT COUNT(DISTINCT e.movie_id) AS movies FROM review r "
+                   "JOIN product_edition e ON e.product_id=r.product_id WHERE r.score >= 3",
+            "cypher": None},
+    "Q10": {"name": "高评分 Top 电影（仅 SQL/Spark）",
+            "sql": "SELECT m.canonical_title AS title, ROUND(AVG(r.score),2) AS avg_score, "
+                   "COUNT(*) AS reviews FROM review r "
+                   "JOIN product_edition e ON e.product_id=r.product_id "
+                   "JOIN movie m ON m.movie_id=e.movie_id "
+                   "GROUP BY m.canonical_title HAVING COUNT(*) >= 20 AND AVG(r.score) >= 4 "
+                   "ORDER BY reviews DESC LIMIT 20",
+            "cypher": None},
+    "G11": {"name": "演员-演员合作网络 Top20（仅图）",
+            "sql": None,
+            "cypher": "MATCH (a:Person)-[:ACTED_IN]->(m:Movie)<-[:ACTED_IN]-(b:Person) "
+                      "WHERE a.person_id < b.person_id "
+                      "RETURN a.name AS actor_a, b.name AS actor_b, count(*) AS together "
+                      "ORDER BY together DESC LIMIT 20"},
 }
 
 
@@ -75,82 +96,122 @@ def load_spark():
     if os.path.isfile(SPARK_CSV):
         with open(SPARK_CSV, encoding="utf-8") as fh:
             for row in csv.DictReader(fh):
-                out[row["query_id"]] = int(row["elapsed_ms"])
+                try:
+                    out[row["query_id"]] = int(row["elapsed_ms"])
+                except (KeyError, ValueError):
+                    pass
     return out
 
 
 SPARK_MS = load_spark()
 
 
-def run_sqlite(qid):
-    conn = sqlite3.connect("file:" + DB.replace(os.sep, "/") + "?mode=ro", uri=True, timeout=120)
-    t0 = time.time()
-    cur = conn.execute(SQL[qid][1])
-    cols = [d[0] for d in cur.description]
-    rows = cur.fetchall()
-    ms = int((time.time() - t0) * 1000)
-    conn.close()
-    return cols, rows, ms
+def run_sqlite(qid, retries=3):
+    sql = QUERIES[qid]["sql"]
+    last = None
+    for _ in range(retries):
+        try:
+            conn = sqlite3.connect("file:" + DB.replace(os.sep, "/") + "?mode=ro",
+                                   uri=True, timeout=180)
+            conn.execute("PRAGMA busy_timeout=180000")
+            t0 = time.time()
+            cur = conn.execute(sql)
+            cols = [d[0] for d in cur.description]
+            rows = cur.fetchall()
+            ms = int((time.time() - t0) * 1000)
+            conn.close()
+            return cols, rows, ms
+        except Exception as e:
+            last = e
+            time.sleep(3)
+    raise last
 
 
 def run_graph(qid):
     import kuzu
     conn = kuzu.Connection(kuzu.Database(KUZU_DB))
     t0 = time.time()
-    res = conn.execute(CYPHER[qid][1])
+    res = conn.execute(QUERIES[qid]["cypher"])
     cols = res.get_column_names()
     rows = []
     while res.has_next():
         rows.append(res.get_next())
-    ms = int((time.time() - t0) * 1000)
-    return cols, rows, ms
+    return cols, rows, int((time.time() - t0) * 1000)
 
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def _send(self, code, body, ctype):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         u = urlparse(self.path)
-        if u.path in ("/", "/index.html", "/console.html"):
-            data = open(PAGE, "rb").read()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+        try:
+            if u.path in ("/", "/index.html", "/console.html"):
+                self._send(200, open(PAGE, "rb").read(), "text/html; charset=utf-8")
+                return
+            if u.path == "/api/queries":
+                payload = {k: {"name": v["name"], "sql": bool(v["sql"]), "cypher": bool(v["cypher"])}
+                           for k, v in QUERIES.items()}
+                self._send(200, json.dumps(payload, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+                return
+            if u.path == "/api/health":
+                info = {"db_exists": os.path.isfile(DB),
+                        "db_mb": round(os.path.getsize(DB) / 1e6, 1) if os.path.isfile(DB) else 0,
+                        "kuzu_exists": os.path.exists(KUZU_DB),
+                        "spark_cached": len(SPARK_MS)}
+                try:
+                    import kuzu  # noqa: F401
+                    info["kuzu_module"] = True
+                except Exception:
+                    info["kuzu_module"] = False
+                self._send(200, json.dumps(info, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+                return
+            if u.path == "/api/query":
+                q = parse_qs(u.query)
+                qid = (q.get("qid") or ["Q07"])[0]
+                engine = (q.get("engine") or ["sqlite"])[0]
+                if qid not in QUERIES:
+                    self._send(404, b'{"error":"unknown qid"}', "application/json")
+                    return
+                try:
+                    if engine == "sqlite":
+                        if not QUERIES[qid]["sql"]:
+                            raise ValueError("该查询没有 SQL 版本")
+                        cols, rows, ms = run_sqlite(qid)
+                        payload = {"query": qid, "engine": "sqlite", "cols": cols, "rows": rows, "ms": ms}
+                    elif engine == "graph":
+                        if not QUERIES[qid]["cypher"]:
+                            raise ValueError("该查询在图模型上没有对应关系（如评论聚合）")
+                        cols, rows, ms = run_graph(qid)
+                        payload = {"query": qid, "engine": "graph", "cols": cols, "rows": rows, "ms": ms}
+                    elif engine == "spark":
+                        ms = SPARK_MS.get(qid)
+                        payload = {"query": qid, "engine": "spark", "cols": ["elapsed_ms"],
+                                   "rows": [[ms]], "ms": ms, "note": "Spark 为基准预跑结果"}
+                    else:
+                        raise ValueError("未知引擎")
+                    payload["rows"] = (payload.get("rows") or [])[:50]
+                except Exception as e:
+                    payload = {"query": qid, "engine": engine,
+                               "error": type(e).__name__ + ": " + str(e)[:160]}
+                self._send(200, json.dumps(payload, ensure_ascii=False, default=str).encode(),
+                           "application/json; charset=utf-8")
+                return
+        except Exception as e:
+            self._send(500, json.dumps({"error": type(e).__name__ + ": " + str(e)[:160]}).encode(),
+                       "application/json; charset=utf-8")
             return
-        if u.path == "/api/query":
-            q = parse_qs(u.query)
-            qid = (q.get("qid") or ["Q05"])[0]
-            engine = (q.get("engine") or ["sqlite"])[0]
-            try:
-                if engine == "sqlite":
-                    cols, rows, ms = run_sqlite(qid)
-                    payload = {"engine": "sqlite", "cols": cols, "rows": rows, "ms": ms}
-                elif engine == "graph":
-                    cols, rows, ms = run_graph(qid)
-                    payload = {"engine": "graph", "cols": cols, "rows": rows, "ms": ms}
-                elif engine == "spark":
-                    payload = {"engine": "spark", "cols": ["precomputed"],
-                               "rows": [[SPARK_MS.get(qid, -1)]], "ms": SPARK_MS.get(qid, -1),
-                               "note": "Spark 为基准预跑结果"}
-                else:
-                    payload = {"error": "unknown engine"}
-            except Exception as e:
-                payload = {"error": type(e).__name__ + ": " + str(e)[:120]}
-            body = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-        self.send_response(404)
-        self.end_headers()
+        self._send(404, b"not found", "text/plain")
 
 
 if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
-    print("serving on http://127.0.0.1:8765/", flush=True)
+    print("serving http://127.0.0.1:8765/", flush=True)
     srv.serve_forever()

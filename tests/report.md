@@ -7,47 +7,47 @@
 
 | 表 | 断言 | 结果 | 实际值 | 期望 | 耗时(ms) |
 |---|---|---|---|---|---|
-| movie | PK 唯一 | PASS | 0 | 0 | 177 |
-| movie | release_year 合理（1800-2030 或空） | PASS | 0 | 0 | 91 |
-| movie | work_type 枚举 | PASS | 0 | 0 | 42 |
-| movie | edition_count 非负 | PASS | 0 | 0 | 24 |
-| product_edition | PK 唯一 | PASS | 0 | 0 | 26 |
-| product_edition | movie_id 必须存在 | PASS | 0 | 0 | 114 |
-| product_edition | product_id 必须来自已采集台账 | PASS | 0 | 0 | 73 |
-| product_movie | 两侧外键存在 | PASS | 0 | 0 | 426 |
-| review | review_id 唯一 | PASS | 0 | 0 | 7557 |
-| review | product_id 必须存在于台账且采集成功 | PASS | 0 | 0 | 5752 |
+| movie | PK 唯一 | PASS | 0 | 0 | 38 |
+| movie | release_year 合理（1800-2030 或空） | PASS | 0 | 0 | 32 |
+| movie | work_type 枚举 | PASS | 0 | 0 | 57 |
+| movie | edition_count 非负 | PASS | 0 | 0 | 33 |
+| product_edition | PK 唯一 | PASS | 0 | 0 | 37 |
+| product_edition | movie_id 必须存在 | PASS | 0 | 0 | 80 |
+| product_edition | product_id 必须来自已采集台账 | PASS | 0 | 0 | 89 |
+| product_movie | 两侧外键存在 | PASS | 0 | 0 | 157 |
+| review | review_id 唯一 | PASS | 0 | 0 | 1417 |
+| review | product_id 必须存在于台账且采集成功 | PASS | 0 | 0 | 9653 |
 | review | score 1..5 或空 | PASS | 0 | 0 | 0 |
-| review | helpful 异常必须登记到 quality_issue | PASS | 0 | 0 | 21914 |
-| review | 长度非负 | PASS | 0 | 0 | 19958 |
-| review | 未形成版本的评论（口径差异） | INFO | 1101759 | 0 | 3338 |
-| reviewer | PK 唯一 | PASS | 0 | 0 | 990 |
-| movie_person | movie_id 存在 | PASS | 0 | 0 | 379 |
-| movie_person | person_id 存在 | PASS | 0 | 0 | 238 |
-| movie_person | role 非空 | PASS | 0 | 0 | 26 |
-| person | PK 唯一 | PASS | 0 | 0 | 24 |
-| person | canonical_name 非空 | PASS | 0 | 0 | 49 |
-| person_alias | person_id 存在 | PASS | 0 | 0 | 195 |
-| release_date | movie_id 存在 | PASS | 0 | 0 | 209 |
-| release_date | precision 枚举 | PASS | 0 | 0 | 109 |
-| product_classification | PK 唯一 | PASS | 0 | 0 | 332 |
-| product_classification | classification 枚举 | PASS | 0 | 0 | 142 |
-| field_assertion | entity_type 枚举 | PASS | 0 | 0 | 27602 |
-| field_assertion | locator 非空 | PASS | 0 | 0 | 24821 |
-| field_assertion | confidence 0..1 | PASS | 0 | 0 | 26161 |
-| field_selection | status 枚举 | PASS | 0 | 0 | 258 |
-| quality_issue | issue_type 非空 | PASS | 0 | 0 | 47 |
-| review_mapping | review_id 存在 | PASS | 0 | 0 | 25043 |
-| review_mapping | logical_review_id 必须存在 | PASS | 0 | 0 | 34861 |
-| merge_decision | decision 枚举 | PASS | 0 | 0 | 174 |
-| source_record | PK 唯一 | PASS | 0 | 0 | 403 |
-| source_record | status 枚举 | PASS | 0 | 0 | 60 |
+| review | helpful 异常必须登记到 quality_issue | PASS | 0 | 0 | 25341 |
+| review | 长度非负 | PASS | 0 | 0 | 19714 |
+| review | 未形成版本的评论（口径差异） | INFO | 1101759 | 0 | 3107 |
+| reviewer | PK 唯一 | PASS | 0 | 0 | 908 |
+| movie_person | movie_id 存在 | PASS | 0 | 0 | 402 |
+| movie_person | person_id 存在 | PASS | 0 | 0 | 212 |
+| movie_person | role 非空 | PASS | 0 | 0 | 24 |
+| person | PK 唯一 | PASS | 0 | 0 | 36 |
+| person | canonical_name 非空 | PASS | 0 | 0 | 55 |
+| person_alias | person_id 存在 | PASS | 0 | 0 | 217 |
+| release_date | movie_id 存在 | PASS | 0 | 0 | 219 |
+| release_date | precision 枚举 | PASS | 0 | 0 | 125 |
+| product_classification | PK 唯一 | PASS | 0 | 0 | 393 |
+| product_classification | classification 枚举 | PASS | 0 | 0 | 167 |
+| field_assertion | entity_type 枚举 | PASS | 0 | 0 | 26075 |
+| field_assertion | locator 非空 | PASS | 0 | 0 | 23095 |
+| field_assertion | confidence 0..1 | PASS | 0 | 0 | 24548 |
+| field_selection | status 枚举 | PASS | 0 | 0 | 277 |
+| quality_issue | issue_type 非空 | PASS | 0 | 0 | 57 |
+| review_mapping | review_id 存在 | PASS | 0 | 0 | 30255 |
+| review_mapping | logical_review_id 必须存在 | PASS | 0 | 0 | 34839 |
+| merge_decision | decision 枚举 | PASS | 0 | 0 | 158 |
+| source_record | PK 唯一 | PASS | 0 | 0 | 461 |
+| source_record | status 枚举 | PASS | 0 | 0 | 53 |
 | source_file | PK 唯一 | PASS | 0 | 0 | 0 |
 | source_file | rows 非负 | PASS | 0 | 0 | 0 |
-| boxset_member_candidate | product_id 存在 | PASS | 0 | 0 | 124 |
+| boxset_member_candidate | product_id 存在 | PASS | 0 | 0 | 148 |
 | etl_run | status 枚举 | PASS | 0 | 0 | 0 |
 | etl_run | 恰好一条运行记录 | PASS | 1 | 1 | 0 |
-| cross | movie.edition_count 与实际版本数一致 | PASS | 0 | 0 | 1887 |
+| cross | movie.edition_count 与实际版本数一致 | PASS | 0 | 0 | 2198 |
 
 ## 口径说明
 

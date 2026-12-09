@@ -1,7 +1,7 @@
 query_id,description,engine,rows,elapsed_ms
-Q04,按片名查版本数,sqlite_opt,20,1309
-Q05,按导演统计电影数,sqlite_opt,20,1291
-Q06,按演员统计参演数,sqlite_opt,20,1841
-Q07,演员-导演合作次数,sqlite_opt,20,2603
-Q09,评分>=3 的电影数,sqlite_opt,1,1352
-Q10,组合：高评分评论数 Top 电影,sqlite_opt,20,5163
+Q04,按片名查版本数,sqlite_opt,20,1491
+Q05,按导演统计电影数,sqlite_opt,20,1119
+Q06,按演员统计参演数,sqlite_opt,20,1524
+Q07,演员-导演合作次数,sqlite_opt,20,2162
+Q09,评分>=3 的电影数,sqlite_opt,1,1412
+Q10,组合：高评分评论数 Top 电影,sqlite_opt,20,4729

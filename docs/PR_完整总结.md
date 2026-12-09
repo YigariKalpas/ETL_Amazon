@@ -93,17 +93,18 @@ python warehouse/bench/build_dashboard.py       # 生成 dashboard/warehouse_com
 
 | 查询 | 说明 | SQLite | SQLite+索引 | 图(Cypher) |
 |---|---|---|---|---|
-| Q01 | 按年统计电影数 | 108 | - | 39 |
-| Q04 | 版本数 | 830 | 1,309 | 182 |
-| Q05 | 按导演统计 | 3,983 | 1,291 | 38 |
-| Q06 | 按演员统计 | 3,299 | 1,841 | 109 |
-| Q07 | 演员-导演合作 | 4,549 | 2,603 | 222 |
-| Q08 | 按分类统计 | 184 | - | 187 |
-| Q09 | 评分≥3 电影数 | 193,124 | 1,352 | 未测 |
-| Q10 | 高评分 Top 电影 | 214,021 | 5,163 | 未测 |
-| G11 | 演员-演员合作网络 | - | - | 412 |
+| Q01 | 按年统计电影数 | 33 | - | 84 |
+| Q04 | 版本数 | 379 | 1,491 | 193 |
+| Q05 | 按导演统计 | 1,676 | 1,119 | 59 |
+| Q06 | 按演员统计 | 1,326 | 1,524 | 102 |
+| Q07 | 演员-导演合作 | 1,907 | 2,162 | 181 |
+| Q08 | 按分类统计 | 145 | - | 29 |
+| Q09 | 评分≥3 电影数 | 39,853 | 1,412 | 未测 |
+| Q10 | 高评分 Top 电影 | 44,748 | 4,729 | 未测 |
+| G11 | 演员-演员合作网络 | - | - | 275 |
 
-优化前后：Q09 142.8x、Q10 41.5x、Q05 3.1x、Q06 1.8x、Q07 1.7x；Q04 退化（索引导致分组代价上升）。
+优化前后：Q09 28.2x、Q10 9.5x、Q05 1.5x；Q06/Q07/Q04 因分组计划变化略有退化（索引并非越多越好）。
+口径：2026-12-09 重建后重测，SQLite 基线含管线自建 4 个基础索引。
 
 ## 6. 数据治理
 
@@ -146,3 +147,39 @@ python warehouse/bench/build_dashboard.py       # 生成 dashboard/warehouse_com
 | 主报告增补 | docs/主报告.md（21–25 章） | 三存储、性能对比、治理/血缘、测试、查询程序 |
 | 答辩 PPT | docs/答辩PPT.pptx（14 页） | 架构、模型、基准、优化、治理、分工 |
 | 查询控制台 | dashboard/server.py + console.html | 页面内执行 SQLite/图 Cypher（Spark 取预跑），返回耗时并画图 |
+## 11. 2026-12-09 增补（人名清洗重建 / Q07 口径修正 / 控制台重做）
+
+**问题**：Q07（演员-导演合作）结果中 actor 与 director 大量同名，不符合常理。
+
+**根因**：
+1. 查询缺少自连接排除条件，同一人既当 actor 又当 director 的记录被算成“合作”；
+2. 人名抽取把占位名（Various 1,759、n/a 981）与机构名（Sinister Cinema 236、Standard Deviants 114、Cerebellum Corporation 等）当成人物入库；
+3. 单 token 碎片名（如 Robert、Trigger）把不同影片串到同一个 person 上。
+
+**修复**：
+1. `sql/app_queries.sql` E1、`dashboard/server.py` Q07 均加入 `md.person_id <> ma.person_id`；
+2. 新增 `crawler/name_filters.py`（占位名/机构词/品牌黑名单/单词名白名单），`parse_product_page` 与 `person_entities` 统一调用；
+3. 从 step 12 重建目标层：`person` 89,588→80,477、`movie_person` 257,874→211,541，占位名与机构名归零；
+4. 同步重建图库与基准：Movie 165,695 / Person 80,477 / Edition 195,256，ACTED_IN 140,788 / DIRECTED 69,604 / VERSION_OF 195,256。
+
+**修复后 Q07 Top（SQLite 与 Cypher 完全一致）**：
+
+| actor | director | 合作部数 |
+|---|---|---|
+| Roy Rogers | Joseph Kane | 54 |
+| Oliver Hardy | Stan Laurel | 50 |
+| Masako Nozawa | Daisuke Nishio | 46 |
+| Roy Rogers | William Witney | 30 |
+| Harrison Chad | Arnie Wong | 30 |
+
+**控制台重做**：`dashboard/server.py` 改为 QUERIES 注册表（Q01/Q04–Q10/G11，SQL 与 Cypher 成对维护，缺失侧返回明确提示），
+新增 `/api/health`、`/api/queries`、`/api/query?qid=&engine=sqlite|graph|spark`；
+`dashboard/console.html` 重写为：查询下拉 + 三引擎按钮 + 三存储对比 + 错误横幅 + 耗时条形图 + 结果表（最多 20 行）。
+SQLite 只读连接并重试 3 次（busy_timeout 180s），图引擎每次请求新建 Kuzu 连接，Spark 读取 `results_spark.csv` 预跑结果。
+
+启动：`.venv\Scripts\python.exe dashboard\server.py`，访问 http://127.0.0.1:8765/
+
+**基准重测**（详见 `warehouse/bench/基准说明.md`）：Q07 由图 181ms 对 SQLite 1,907ms；Q09/Q10 索引后 1,412/4,729ms。
+
+**环境修复**：Spark 启动报 `UnsatisfiedLinkError: NativeIO$Windows.access0`。Spark 会覆盖 `java.library.path`，
+仅设 HADOOP_HOME/PATH 无效；将 `hadoop.dll`、`winutils.exe` 复制到 JDK `bin` 目录后正常（local[2] 全量基准 10 条查询通过）。
