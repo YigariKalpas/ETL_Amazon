@@ -57,6 +57,64 @@ QUERIES = {
                    "MIN(value_year) AS min_year, MAX(value_year) AS max_year "
                    "FROM release_date GROUP BY status ORDER BY status",
             "cypher": None},
+    "Q14": {"name": "按十年统计版本数",
+            "sql": "SELECT (product_release_year/10)*10 AS decade, COUNT(*) AS editions "
+                   "FROM product_edition WHERE product_release_year IS NOT NULL "
+                   "GROUP BY decade ORDER BY decade",
+            "cypher": None},
+    "Q15": {"name": "评论时间趋势（按年）",
+            "sql": "SELECT review_year, COUNT(*) AS reviews, "
+                   "ROUND(AVG(score),3) AS avg_score FROM review "
+                   "WHERE review_year IS NOT NULL GROUP BY review_year ORDER BY review_year",
+            "cypher": None},
+    "Q16": {"name": "评分分布（1-5）",
+            "sql": "SELECT score, COUNT(*) AS reviews FROM review WHERE score IS NOT NULL "
+                   "GROUP BY score ORDER BY score",
+            "cypher": None},
+    "Q17": {"name": "helpfulness 分布（分桶）",
+            "sql": "SELECT CASE WHEN helpful_num IS NULL OR helpful_den IS NULL OR helpful_den=0 "
+                   "THEN 'unknown' WHEN helpful_num*1.0/helpful_den=0 THEN '0' "
+                   "WHEN helpful_num*1.0/helpful_den<0.25 THEN '(0,0.25)' "
+                   "WHEN helpful_num*1.0/helpful_den<0.5 THEN '[0.25,0.5)' "
+                   "WHEN helpful_num*1.0/helpful_den<0.75 THEN '[0.5,0.75)' ELSE '[0.75,1]' END AS bucket, "
+                   "COUNT(*) AS reviews FROM review GROUP BY bucket ORDER BY bucket",
+            "cypher": None},
+    "Q18": {"name": "载体与语言分布 Top20",
+            "sql": "SELECT media_format, language, COUNT(*) AS editions FROM product_edition "
+                   "GROUP BY media_format, language ORDER BY editions DESC LIMIT 20",
+            "cypher": "MATCH (e:Edition) RETURN e.media_format AS media_format, "
+                      "e.classification AS classification, count(*) AS editions "
+                      "ORDER BY editions DESC LIMIT 20"},
+    "Q19": {"name": "上映年份覆盖度（按十年）",
+            "sql": "SELECT (COALESCE(m.release_year, rd.inferred_bound_year)/10)*10 AS decade, "
+                   "COUNT(*) AS movies, "
+                   "SUM(CASE WHEN m.release_year IS NOT NULL THEN 1 ELSE 0 END) AS with_release_year, "
+                   "SUM(CASE WHEN rd.inferred_bound_year IS NOT NULL THEN 1 ELSE 0 END) AS with_inferred_bound "
+                   "FROM movie m LEFT JOIN release_date rd ON rd.movie_id=m.movie_id "
+                   "GROUP BY decade ORDER BY decade",
+            "cypher": None},
+    "Q20": {"name": "字段覆盖率（作业 §十）",
+            "sql": "SELECT 'movie.canonical_title' AS field, COUNT(*) AS total, "
+                   "SUM(CASE WHEN canonical_title IS NOT NULL AND canonical_title<>'' THEN 1 ELSE 0 END) AS filled FROM movie "
+                   "UNION ALL SELECT 'movie.release_year', COUNT(*), SUM(CASE WHEN release_year IS NOT NULL THEN 1 ELSE 0 END) FROM movie "
+                   "UNION ALL SELECT 'product_edition.product_release_date', COUNT(*), SUM(CASE WHEN product_release_date IS NOT NULL AND product_release_date<>'' THEN 1 ELSE 0 END) FROM product_edition "
+                   "UNION ALL SELECT 'movie_person.director', (SELECT COUNT(*) FROM movie), (SELECT COUNT(DISTINCT movie_id) FROM movie_person WHERE role='director') "
+                   "UNION ALL SELECT 'movie_person.actor', (SELECT COUNT(*) FROM movie), (SELECT COUNT(DISTINCT movie_id) FROM movie_person WHERE role='actor') "
+                   "UNION ALL SELECT 'review.score', (SELECT COUNT(*) FROM review), (SELECT COUNT(*) FROM review WHERE score IS NOT NULL)",
+            "cypher": None},
+    "Q21": {"name": "字段冲突按字段统计",
+            "sql": "SELECT field_name, COUNT(*) AS conflicts FROM field_selection "
+                   "WHERE status='conflict' GROUP BY field_name ORDER BY conflicts DESC",
+            "cypher": None},
+    "Q22": {"name": "每类作品评论最多 Top3（窗口函数）",
+            "sql": "WITH mv AS (SELECT e.movie_id, MAX(e.classification) AS cls, "
+                   "MAX(mr.review_count_deduped) AS reviews FROM product_edition e "
+                   "JOIN movie_rating mr ON mr.movie_id=e.movie_id WHERE e.classification IS NOT NULL "
+                   "GROUP BY e.movie_id), ranked AS (SELECT cls, movie_id, reviews, "
+                   "ROW_NUMBER() OVER (PARTITION BY cls ORDER BY reviews DESC) AS rn FROM mv) "
+                   "SELECT r.cls AS classification, m.canonical_title, r.reviews FROM ranked r "
+                   "JOIN movie m ON m.movie_id=r.movie_id WHERE r.rn<=3 ORDER BY r.cls, r.rn",
+            "cypher": None},
     "Q04": {"name": "按片名查版本数 Top20",
             "sql": "SELECT m.canonical_title AS title, COUNT(DISTINCT e.product_id) AS editions "
                    "FROM movie m JOIN product_edition e ON e.movie_id=m.movie_id "
@@ -108,11 +166,10 @@ QUERIES = {
                    "ORDER BY reviews DESC LIMIT 20",
             "cypher": None},
     "R5": {"name": "按作品统计评论数与均分 Top20（口径见查询规范）",
-           "sql": "SELECT e.movie_id, m.canonical_title, COUNT(r.review_id) AS review_n, "
-                  "ROUND(AVG(r.score),3) AS avg_score FROM review r "
-                  "JOIN product_edition e ON e.product_id=r.product_id "
-                  "JOIN movie m ON m.movie_id=e.movie_id "
-                  "GROUP BY e.movie_id ORDER BY review_n DESC LIMIT 20",
+           "sql": "SELECT mr.movie_id, m.canonical_title, mr.review_count_deduped AS review_n, "
+                  "ROUND(mr.avg_score,3) AS avg_score FROM movie_rating mr "
+                  "JOIN movie m ON m.movie_id=mr.movie_id "
+                  "ORDER BY mr.review_count_deduped DESC LIMIT 20",
            "cypher": None},
     "L1": {"name": "血缘示例：某电影字段的最终值与候选（自动取样）",
            "sql": "SELECT fs.entity_id, fs.field_name, fs.status, fs.reason, fs.candidates, "

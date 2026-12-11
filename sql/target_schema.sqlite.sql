@@ -131,10 +131,12 @@ CREATE TABLE IF NOT EXISTS review (
     summary_len       INTEGER,
     text_len          INTEGER,
     record_index      INTEGER,
-    part_file         TEXT
+    part_file         TEXT,
+    review_year       INTEGER               -- 由 review_time_iso 抽取的年份，供时间序列聚合
 );
 CREATE INDEX IF NOT EXISTS ix_review_product ON review(product_id);
 CREATE INDEX IF NOT EXISTS ix_review_time ON review(review_time_epoch);
+CREATE INDEX IF NOT EXISTS ix_review_year ON review(review_year);
 
 -- 逻辑评论映射（任务8 占位）
 CREATE TABLE IF NOT EXISTS review_mapping (
@@ -212,6 +214,15 @@ CREATE TABLE IF NOT EXISTS release_date (
     inferred_bound_year  INTEGER              -- 上界年份（用于年份维度统计，须标注 inferred）
 );
 CREATE INDEX IF NOT EXISTS ix_release_bound_year ON release_date(inferred_bound_year);
+
+-- 作品评分汇总（任务8：D1/D2 去重后的逻辑评论口径，D3 只标记不删除）
+CREATE TABLE IF NOT EXISTS movie_rating (
+    movie_id             TEXT PRIMARY KEY,
+    review_count_deduped INTEGER,
+    avg_score            REAL,
+    rule_version         TEXT,
+    FOREIGN KEY (movie_id) REFERENCES movie(movie_id)
+);
 
 -- 质量与异常
 CREATE TABLE IF NOT EXISTS quality_issue (

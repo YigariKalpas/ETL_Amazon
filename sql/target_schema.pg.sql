@@ -120,7 +120,8 @@ CREATE TABLE IF NOT EXISTS review (
     summary_len       INTEGER,
     text_len          INTEGER,
     record_index      INTEGER,
-    part_file         TEXT
+    part_file         TEXT,
+    review_year       INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_review_product ON review(product_id);
 CREATE INDEX IF NOT EXISTS ix_review_time ON review(review_time_epoch);
@@ -194,6 +195,13 @@ CREATE TABLE IF NOT EXISTS release_date (
     inferred_bound_year  INTEGER
 );
 CREATE INDEX IF NOT EXISTS ix_release_bound_year ON release_date(inferred_bound_year);
+
+CREATE TABLE IF NOT EXISTS movie_rating (
+    movie_id             TEXT PRIMARY KEY REFERENCES movie(movie_id),
+    review_count_deduped INTEGER,
+    avg_score            NUMERIC(4,3),
+    rule_version         TEXT
+);
 
 CREATE TABLE IF NOT EXISTS quality_issue (
     issue_id    TEXT PRIMARY KEY,

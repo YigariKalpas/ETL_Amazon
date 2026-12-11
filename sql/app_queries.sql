@@ -51,6 +51,28 @@ SELECT status,
        MIN(value_year) AS min_year, MAX(value_year) AS max_year
 FROM release_date GROUP BY status ORDER BY status;
 
+-- A8 按十年：每个十年有多少商品版本（时间粒度放大，避免稀疏年份断档）
+SELECT (product_release_year/10)*10 AS decade, COUNT(*) AS editions
+FROM product_edition WHERE product_release_year IS NOT NULL
+GROUP BY decade ORDER BY decade;
+-- A9 评论时间趋势：按评论年份统计评论数与均分（评论事实的时间维度）
+SELECT review_year, COUNT(*) AS reviews,
+       ROUND(AVG(score),3) AS avg_score
+FROM review WHERE review_year IS NOT NULL
+GROUP BY review_year ORDER BY review_year;
+-- A10 发售年 × 分类：按年看各类型版本数量（交叉分析）
+SELECT product_release_year AS year, classification, COUNT(*) AS editions
+FROM product_edition
+WHERE product_release_year IS NOT NULL AND classification IS NOT NULL
+GROUP BY product_release_year, classification ORDER BY year, editions DESC;
+-- A11 上映年份覆盖度：按十年看“作品数 / 有已核实年 / 有推断上界”
+SELECT (COALESCE(m.release_year, rd.inferred_bound_year)/10)*10 AS decade,
+       COUNT(*) AS movies,
+       SUM(CASE WHEN m.release_year IS NOT NULL THEN 1 ELSE 0 END) AS with_release_year,
+       SUM(CASE WHEN rd.inferred_bound_year IS NOT NULL THEN 1 ELSE 0 END) AS with_inferred_bound
+FROM movie m LEFT JOIN release_date rd ON rd.movie_id = m.movie_id
+GROUP BY decade ORDER BY decade;
+
 -- B1 片名：XX 作品共有多少商品版本
 SELECT COUNT(DISTINCT e.product_id) AS editions
 FROM movie m JOIN product_edition e ON e.movie_id = m.movie_id
@@ -83,6 +105,10 @@ SELECT classification AS genre, COUNT(*) AS n
 FROM product_classification WHERE classification IS NOT NULL
 GROUP BY classification ORDER BY n DESC;
 
+-- F2 载体与语言分布：版本的结构化属性分布
+SELECT media_format, language, COUNT(*) AS editions
+FROM product_edition GROUP BY media_format, language ORDER BY editions DESC LIMIT 20;
+
 -- G1 评价：评分 3 分以上的作品数
 SELECT COUNT(DISTINCT e.movie_id) AS movies_ge3
 FROM review r JOIN product_edition e ON e.product_id = r.product_id
@@ -95,6 +121,20 @@ JOIN movie m ON m.movie_id = e.movie_id
 GROUP BY m.canonical_title HAVING COUNT(*) >= 20 AND AVG(r.score) >= 4
 ORDER BY reviews DESC LIMIT 20;
 
+-- G3 评分分布：1..5 各分数的评论数（口径：逻辑评论，D1/D2 已归并）
+SELECT score, COUNT(*) AS reviews
+FROM review WHERE score IS NOT NULL GROUP BY score ORDER BY score;
+-- G4 helpfulness 分布：有用票比例分桶（0/0 按作业要求记 NULL，不参与分桶）
+SELECT CASE
+         WHEN helpful_num IS NULL OR helpful_den IS NULL OR helpful_den = 0 THEN 'unknown'
+         WHEN helpful_num * 1.0 / helpful_den = 0 THEN '0'
+         WHEN helpful_num * 1.0 / helpful_den < 0.25 THEN '(0,0.25)'
+         WHEN helpful_num * 1.0 / helpful_den < 0.5 THEN '[0.25,0.5)'
+         WHEN helpful_num * 1.0 / helpful_den < 0.75 THEN '[0.5,0.75)'
+         ELSE '[0.75,1]' END AS helpful_bucket,
+       COUNT(*) AS reviews
+FROM review GROUP BY helpful_bucket ORDER BY helpful_bucket;
+
 -- H1 组合：某类型 + 某上映年，评论最多的作品
 SELECT m.canonical_title, COUNT(*) AS reviews
 FROM review r JOIN product_edition e ON e.product_id = r.product_id
@@ -103,6 +143,20 @@ JOIN product_classification pc ON pc.product_id = e.product_id
 WHERE (:genre IS NULL OR pc.classification = :genre)
   AND (:year IS NULL OR m.release_year = :year)
 GROUP BY m.canonical_title ORDER BY reviews DESC LIMIT 20;
+
+-- H2 每类作品评论最多 Top3（窗口函数：分组 Top-N；用 movie_rating 汇总避免全表聚合）
+WITH mv AS (
+  SELECT e.movie_id, MAX(e.classification) AS cls, MAX(mr.review_count_deduped) AS reviews
+  FROM product_edition e JOIN movie_rating mr ON mr.movie_id = e.movie_id
+  WHERE e.classification IS NOT NULL
+  GROUP BY e.movie_id),
+ranked AS (
+  SELECT cls, movie_id, reviews,
+         ROW_NUMBER() OVER (PARTITION BY cls ORDER BY reviews DESC) AS rn
+  FROM mv)
+SELECT r.cls AS classification, m.canonical_title, r.reviews
+FROM ranked r JOIN movie m ON m.movie_id = r.movie_id
+WHERE r.rn <= 3 ORDER BY r.cls, r.rn;
 
 -- R1 结果查询1：作品的所有商品版本（版本=结构化字段组合，不是自由文本）
 SELECT e.product_id, e.media_format, e.language, e.discs, e.studio,
@@ -132,15 +186,31 @@ SELECT fs.entity_type, fs.entity_id, fs.field_name, fs.status, fs.reason,
 FROM field_selection fs WHERE fs.status = 'conflict' LIMIT :limit;
 
 -- R5 结果查询5：按作品统计评论数量与评分
--- 口径：review 为已去重逻辑评论；合集评论归商品自身，不复制给每个成员作品；
---       作品级评分按 product_edition 归并后的全部评论计算，不按版本重复计权。
-SELECT e.movie_id, m.canonical_title, COUNT(r.review_id) AS review_n,
-       ROUND(AVG(r.score), 3) AS avg_score,
-       SUM(CASE WHEN r.score >= 4 THEN 1 ELSE 0 END) AS high_score_n
-FROM review r
-JOIN product_edition e ON e.product_id = r.product_id
-JOIN movie m ON m.movie_id = e.movie_id
-GROUP BY e.movie_id ORDER BY review_n DESC LIMIT :limit;
+-- 口径：review_count_deduped 为 D1/D2 去重后的逻辑评论数（D3 跨商品相似评论只标记不删除）；
+--       合集评论归属商品自身，不复制给每个成员作品；分母为该作品全部版本的合计。
+--       该汇总在 dedup 步骤已算好并装入 movie_rating，避免现场聚合 712 万行（125s → ms 级）。
+SELECT mr.movie_id, m.canonical_title, mr.review_count_deduped AS review_n,
+       ROUND(mr.avg_score, 3) AS avg_score
+FROM movie_rating mr JOIN movie m ON m.movie_id = mr.movie_id
+ORDER BY mr.review_count_deduped DESC LIMIT :limit;
+
+-- R6 字段覆盖率：作业 §十“分字段报告覆盖率”的可执行版本
+SELECT 'movie.canonical_title' AS field, COUNT(*) AS total,
+       SUM(CASE WHEN canonical_title IS NOT NULL AND canonical_title<>'' THEN 1 ELSE 0 END) AS filled FROM movie
+UNION ALL SELECT 'movie.release_year', COUNT(*), SUM(CASE WHEN release_year IS NOT NULL THEN 1 ELSE 0 END) FROM movie
+UNION ALL SELECT 'movie.edition_count', COUNT(*), SUM(CASE WHEN edition_count>0 THEN 1 ELSE 0 END) FROM movie
+UNION ALL SELECT 'product_edition.media_format', COUNT(*), SUM(CASE WHEN media_format IS NOT NULL AND media_format<>'' THEN 1 ELSE 0 END) FROM product_edition
+UNION ALL SELECT 'product_edition.studio', COUNT(*), SUM(CASE WHEN studio IS NOT NULL AND studio<>'' THEN 1 ELSE 0 END) FROM product_edition
+UNION ALL SELECT 'product_edition.product_release_date', COUNT(*), SUM(CASE WHEN product_release_date IS NOT NULL AND product_release_date<>'' THEN 1 ELSE 0 END) FROM product_edition
+UNION ALL SELECT 'product_edition.classification', COUNT(*), SUM(CASE WHEN classification IS NOT NULL THEN 1 ELSE 0 END) FROM product_edition
+UNION ALL SELECT 'movie_person.director', (SELECT COUNT(*) FROM movie), (SELECT COUNT(DISTINCT movie_id) FROM movie_person WHERE role='director')
+UNION ALL SELECT 'movie_person.actor', (SELECT COUNT(*) FROM movie), (SELECT COUNT(DISTINCT movie_id) FROM movie_person WHERE role='actor')
+UNION ALL SELECT 'review.score', (SELECT COUNT(*) FROM review), (SELECT COUNT(*) FROM review WHERE score IS NOT NULL)
+UNION ALL SELECT 'review.review_time', (SELECT COUNT(*) FROM review), (SELECT COUNT(*) FROM review WHERE review_time_iso IS NOT NULL);
+-- R7 冲突按字段统计：定位冲突集中的字段，便于按 rule_id 增量重算
+SELECT field_name, COUNT(*) AS conflicts
+FROM field_selection WHERE status='conflict'
+GROUP BY field_name ORDER BY conflicts DESC;
 
 -- L1 血缘1：输入 movie_id + 字段名，返回最终值、候选与选择理由
 SELECT fs.entity_type, fs.entity_id, fs.field_name, fs.status, fs.reason,

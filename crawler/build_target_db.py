@@ -406,6 +406,17 @@ def main(argv=None) -> int:
           int(r["inferred_bound_year"]) if r.get("inferred_bound_year") else None) for r in rels])
     stats["release_date"] = len(rels)
 
+    # ---------- movie_rating（任务8 去重口径的作品评分汇总） ----------
+    rating_csv = os.path.join(ROOT, "data", "staging", "dedup", "movie_rating.csv")
+    ratings = read_csv(rating_csv)
+    if ratings:
+        conn.executemany(
+            "INSERT OR REPLACE INTO movie_rating(movie_id,review_count_deduped,avg_score,rule_version) "
+            "VALUES(?,?,?,?)",
+            [(r["movie_id"], int(r["review_count_deduped"] or 0),
+              float(r["avg_score"]) if r["avg_score"] else None, "dedup/v1") for r in ratings])
+    stats["movie_rating"] = len(ratings)
+
     # ---------- reviewer / review（只装已采集 ASIN 的评论）----------
     # 【KEY-108】40 分片共 3.4 GB / 7.9M 行，全量解压 + CSV 解析约 140 s/次，而一轮管线要建 3 次库。
     # 同一 collected 集合（+ 分片体积/mtime）的结果可复用：首次扫描时把按 ASIN 过滤后的行落成 extract，
@@ -448,7 +459,8 @@ def main(argv=None) -> int:
                          int(cols[7]) if cols[7] else None,
                          int(cols[8]) if cols[8] else None,
                          cols[9], cols[10], int(cols[11] or 0), int(cols[12] or 0),
-                         int(cols[13]), name))
+                         int(cols[13]), name,
+                         int(cols[6][:4]) if cols[6] and cols[6][:4].isdigit() else None))
         seq += 1
         if len(batch_rv) >= 20000:
             conn.executemany("INSERT OR IGNORE INTO reviewer(reviewer_id,profile_name) VALUES(?,?)",
@@ -456,7 +468,7 @@ def main(argv=None) -> int:
             conn.executemany(
                 "INSERT OR REPLACE INTO review(review_id,product_id,reviewer_id,score,review_time_epoch,"
                 "review_time_iso,helpful_num,helpful_den,summary,text,summary_len,text_len,record_index,"
-                "part_file) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch_rv)
+                "part_file,review_year) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch_rv)
             conn.commit()
             batch_rv, batch_ub = [], []
     if batch_rv:
@@ -464,7 +476,7 @@ def main(argv=None) -> int:
         conn.executemany(
             "INSERT OR REPLACE INTO review(review_id,product_id,reviewer_id,score,review_time_epoch,"
             "review_time_iso,helpful_num,helpful_den,summary,text,summary_len,text_len,record_index,"
-            "part_file) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch_rv)
+            "part_file,review_year) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch_rv)
         conn.commit()
     if last_part is not None:
         used_parts += 1

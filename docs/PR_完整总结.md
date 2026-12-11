@@ -199,5 +199,23 @@ SQLite 只读连接并重试 3 次（busy_timeout 180s），图引擎每次请�
 **效果**：A2 101 行、A3 609 行、A4 270 行、A5 7 行、A6 16 行；Q02/Q03 从 1/0 行恢复为 609/270 行。
 
 **查询规范**：新增 `docs/查询规范.md`，定义 A（时间）/B–H（常规）/R（作业 §10 五个结果查询）/L（作业 §9 四类血缘查询）四组共 33 条查询，
+### 11.2 查询优化与覆盖扩展（2026-12-11）
+
+**优化（按根因）**：
+
+| 症状 | 根因 | 处理 | 效果 |
+|---|---|---|---|
+| 血缘 L2/L4 21–23 s | field_assertion 2,322 万行只有主键索引 | `ix_fa_entity`、`ix_fa_source` | 1–2 ms |
+| R5 125 s | 现场聚合 712 万评论 | 预计算 `movie_rating`（dedup 口径） | 0 ms |
+| 评论趋势 27.9 s | `substr(iso,1,4)` 无法走索引 | 新增 `review.review_year` + 覆盖索引 | 678 ms |
+| 评分分布 29.5 s | 无 score 索引 | `ix_review_score` | 522 ms |
+| Q09/Q10 63/56 s | 缺 `review(product_id,score)` | 补索引 + ANALYZE | 51.6× / 13.6× |
+
+**覆盖扩展**：查询规范从 33 条扩到 35 条（A8 十年、A9 评论趋势、A10 发售年×分类、A11 年份覆盖度、
+F2 载体语言、G3 评分分布、G4 helpfulness 分布、H2 分类内 Top3 窗口查询、R6 字段覆盖率、R7 冲突分布），
+控制台新增 Q14–Q22；数据层新增 `movie_rating`、`review.review_year`、`product_release_iso/year`、
+`inferred_bound_*`，使时间维度从“1 行”扩展到 609 个月/270 个季度/13 个十年。
+
+**重建校验**：目标层 `--from 12` 重建（17.26 GB，verify 11/11 通过），表级 45 条断言全 PASS。
 写明语义、参数、输出、口径、覆盖度与执行方式；`sql/app_queries.sql`、`sql/required_queries.sql` 与 `dashboard/server.py` 同步扩充
 （控制台新增 Q02/Q03/Q11/Q12/Q13/R5/L1）。
