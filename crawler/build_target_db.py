@@ -54,6 +54,42 @@ def read_csv(path: str):
         return list(csv.DictReader(fh))
 
 
+MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july", "august",
+     "september", "october", "november", "december"], start=1)}
+
+
+def parse_release_parts(raw: str):
+    """把页面商品发售日解析为 (ISO 日期, 年份)，失败返回 (None, None)。
+
+    支持 "November 23, 1999" 与 "9 April 2003" 两种页面写法；原始文本仍保存在
+    product_release_date 中，这里只生成便于按时间维度聚合的规范值（不改变语义）。
+    """
+    if not raw:
+        return None, None
+    s = raw.strip().replace(",", " ")
+    parts = [p for p in s.split() if p]
+    year = month = day = None
+    for p in parts:
+        low = p.lower()
+        if low in MONTHS:
+            month = MONTHS[low]
+        elif p.isdigit() and len(p) == 4:
+            y = int(p)
+            if 1800 <= y <= 2100:
+                year = y
+        elif p.isdigit():
+            d = int(p)
+            if 1 <= d <= 31:
+                day = d
+    if year is None:
+        return None, None
+    iso = None
+    if month and day:
+        iso = "%04d-%02d-%02d" % (year, month, day)
+    return iso, year
+
+
 EXTRACT_COLS = ["part_file", "asin", "user_id", "profile_name", "score", "review_time_epoch",
                 "review_time_iso", "helpful_num", "helpful_den", "summary", "text",
                 "summary_len", "text_len", "record_index"]
@@ -208,13 +244,15 @@ def main(argv=None) -> int:
     edition_rows = []
     for e in editions:
         c = cls.get(e["product_id"], {})
+        iso, y = parse_release_parts(e["product_release_date"])
         edition_rows.append((e["product_id"], e["movie_id"], e["media_format"], e["language"],
-                             e["discs"], e["studio"], e["product_release_date"], e["snapshot_path"],
-                             c.get("classification"), c.get("breadcrumb_top")))
+                             e["discs"], e["studio"], e["product_release_date"], iso, y,
+                             e["snapshot_path"], c.get("classification"), c.get("breadcrumb_top")))
     conn.executemany(
         "INSERT OR REPLACE INTO product_edition(product_id,movie_id,media_format,language,discs,"
-        "studio,product_release_date,snapshot_path,classification,breadcrumb_top) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?)", edition_rows)
+        "studio,product_release_date,product_release_iso,product_release_year,snapshot_path,"
+        "classification,breadcrumb_top) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", edition_rows)
     stats["product_edition"] = len(edition_rows)
 
     pm = read_csv(os.path.join(ENT, "product_movie.csv"))
@@ -359,10 +397,13 @@ def main(argv=None) -> int:
     rels = read_csv(os.path.join(REL, "release_date.csv"))
     conn.executemany(
         "INSERT OR REPLACE INTO release_date(movie_id,value_date,value_year,precision,status,"
-        "source,method,condition,confidence,retrieved_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-        [(r["movie_id"], r["value_date"], int(r["value_year"]) if r["value_year"] else None,
+        "source,method,condition,confidence,retrieved_at,inferred_bound_date,inferred_bound_year) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        [(r["movie_id"], r["value_date"] or None, int(r["value_year"]) if r["value_year"] else None,
           r["precision"], r["status"], r["source"], r["method"], r["condition"],
-          float(r["confidence"] or 0), r["retrieved_at"]) for r in rels])
+          float(r["confidence"] or 0), r["retrieved_at"],
+          r.get("inferred_bound_date") or None,
+          int(r["inferred_bound_year"]) if r.get("inferred_bound_year") else None) for r in rels])
     stats["release_date"] = len(rels)
 
     # ---------- reviewer / review（只装已采集 ASIN 的评论）----------

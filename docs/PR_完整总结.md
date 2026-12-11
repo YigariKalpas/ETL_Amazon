@@ -183,3 +183,21 @@ SQLite 只读连接并重试 3 次（busy_timeout 180s），图引擎每次请�
 
 **环境修复**：Spark 启动报 `UnsatisfiedLinkError: NativeIO$Windows.access0`。Spark 会覆盖 `java.library.path`，
 仅设 HADOOP_HOME/PATH 无效；将 `hadoop.dll`、`winutils.exe` 复制到 JDK `bin` 目录后正常（local[2] 全量基准 10 条查询通过）。
+### 11.1 时间维度与查询规范（2026-12-09 追加）
+
+**问题**：按年/年月/季度的查询行数过少（A2/A3 只有 1 行），与“按时间维度分析”的验收要求不符。
+
+**根因**：`crawler/release_dates.py` 算出了最早评论时间却没写进 `value_date/value_year`，只写空串且精度标成 `day`；
+同时把“最早评论时间”当上映日期语义使用，违反作业 §七 任务6。
+
+**修复**：
+1. `release_date` 增加 `inferred_bound_date` / `inferred_bound_year`，推断值只入上界列，`value_*` 保持 NULL；
+2. `product_edition` 增加 `product_release_iso` / `product_release_year`（由页面发售日文本解析，原文本保留），支撑年月/季度/周几聚合；
+3. `run_pipeline.py` 中 `_run_steps` 被重复定义，导致管线创建锁后立即返回 0（静默不执行），已删除重复定义；
+4. 重建目标层（`--from 12`）→ 图库 → 全量基准 → 应用查询 → 表级测试（45 条断言全 PASS）。
+
+**效果**：A2 101 行、A3 609 行、A4 270 行、A5 7 行、A6 16 行；Q02/Q03 从 1/0 行恢复为 609/270 行。
+
+**查询规范**：新增 `docs/查询规范.md`，定义 A（时间）/B–H（常规）/R（作业 §10 五个结果查询）/L（作业 §9 四类血缘查询）四组共 33 条查询，
+写明语义、参数、输出、口径、覆盖度与执行方式；`sql/app_queries.sql`、`sql/required_queries.sql` 与 `dashboard/server.py` 同步扩充
+（控制台新增 Q02/Q03/Q11/Q12/Q13/R5/L1）。

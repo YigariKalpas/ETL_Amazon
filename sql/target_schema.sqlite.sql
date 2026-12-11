@@ -60,12 +60,16 @@ CREATE TABLE IF NOT EXISTS product_edition (
     discs                 TEXT,
     studio                TEXT,
     product_release_date  TEXT,               -- 商品发售日，不是上映日
+    product_release_iso   TEXT,               -- 由发售日解析出的 YYYY-MM-DD（便于按年月/季度/周几聚合）
+    product_release_year  INTEGER,            -- 由发售日解析出的年份（用于年份维度统计）
     snapshot_path         TEXT,
     classification        TEXT,               -- 任务3 的分类标签
     breadcrumb_top        TEXT,
     FOREIGN KEY (movie_id) REFERENCES movie(movie_id)
 );
 CREATE INDEX IF NOT EXISTS ix_edition_movie ON product_edition(movie_id);
+CREATE INDEX IF NOT EXISTS ix_edition_year ON product_edition(product_release_year);
+CREATE INDEX IF NOT EXISTS ix_edition_iso ON product_edition(product_release_iso);
 
 -- 商品 ↔ 作品（支持合集多对多）
 CREATE TABLE IF NOT EXISTS product_movie (
@@ -190,18 +194,24 @@ CREATE TABLE IF NOT EXISTS field_selection (
     PRIMARY KEY (entity_type, entity_id, field_name)
 );
 
+-- 上映信息（作业 §七 任务6）：
+--   value_date/value_year 只存放已核实的上映值；仅知年份时 precision='year'，不补 1 月 1 日；
+--   最早评论时间不作上映日期，只作为“上映不晚于该时间”的条件性上界，单独存入 inferred_bound_*。
 CREATE TABLE IF NOT EXISTS release_date (
-    movie_id     TEXT PRIMARY KEY,
-    value_date   TEXT,
-    value_year   INTEGER,
-    precision    TEXT,
-    status       TEXT NOT NULL,           -- verified / inferred / missing
-    source       TEXT,
-    method       TEXT,
-    condition    TEXT,
-    confidence   REAL,
-    retrieved_at TEXT
+    movie_id             TEXT PRIMARY KEY,
+    value_date           TEXT,
+    value_year           INTEGER,
+    precision            TEXT,                -- day / month / year / unknown
+    status               TEXT NOT NULL,       -- verified / inferred / missing
+    source               TEXT,
+    method               TEXT,
+    condition            TEXT,
+    confidence           REAL,
+    retrieved_at         TEXT,
+    inferred_bound_date  TEXT,                -- 条件性上界：不晚于该日期
+    inferred_bound_year  INTEGER              -- 上界年份（用于年份维度统计，须标注 inferred）
 );
+CREATE INDEX IF NOT EXISTS ix_release_bound_year ON release_date(inferred_bound_year);
 
 -- 质量与异常
 CREATE TABLE IF NOT EXISTS quality_issue (

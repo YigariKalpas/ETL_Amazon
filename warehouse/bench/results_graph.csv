@@ -1,8 +1,8 @@
 query_id,description,engine,rows,elapsed_ms
-Q01,按年统计电影数,kuzu(cypher),100,84
-Q04,按片名查版本数,kuzu(cypher),20,193
-Q05,按导演统计电影数,kuzu(cypher),20,59
-Q06,按演员统计参演数,kuzu(cypher),20,102
-Q07,演员-导演合作次数,kuzu(cypher),20,181
-Q08,按分类统计版本数,kuzu(cypher),6,29
-G11,演员-演员合作网络（图原生）,kuzu(cypher),20,275
+Q01,按年统计电影数,kuzu(cypher),100,66
+Q04,按片名查版本数,kuzu(cypher),20,141
+Q05,按导演统计电影数,kuzu(cypher),20,50
+Q06,按演员统计参演数,kuzu(cypher),20,80
+Q07,演员-导演合作次数,kuzu(cypher),20,148
+Q08,按分类统计版本数,kuzu(cypher),6,17
+G11,演员-演员合作网络（图原生）,kuzu(cypher),20,204

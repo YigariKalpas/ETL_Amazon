@@ -93,17 +93,21 @@ ORDER BY m.canonical_title;
 -- ---------------------------------------------------------------------------
 -- G. 结果查询 3：查询缺失与推断的上映信息
 -- ---------------------------------------------------------------------------
+-- 覆盖度：已核实 year 与推断上界 year 分开统计（口径见 docs/查询规范.md §1）
 SELECT rd.status, COUNT(*) AS n,
-       SUM(CASE WHEN rd.value_year IS NULL THEN 1 ELSE 0 END) AS null_year,
+       SUM(CASE WHEN rd.value_year IS NOT NULL THEN 1 ELSE 0 END) AS with_release_year,
+       SUM(CASE WHEN rd.inferred_bound_year IS NOT NULL THEN 1 ELSE 0 END) AS with_inferred_bound,
        MIN(rd.value_year) AS min_year, MAX(rd.value_year) AS max_year
 FROM release_date rd
 GROUP BY rd.status;
 
-SELECT rd.movie_id, m.canonical_title, rd.value_year, rd.precision, rd.status,
+SELECT rd.movie_id, m.canonical_title, rd.status, rd.precision,
+       rd.value_date, rd.value_year, rd.inferred_bound_date, rd.inferred_bound_year,
        rd.method, rd.condition, rd.confidence
 FROM release_date rd
 JOIN movie m ON m.movie_id = rd.movie_id
-WHERE rd.status IN ('inferred','missing','verified')
+WHERE rd.status IN ('inferred','missing')
+ORDER BY rd.status, rd.movie_id
 LIMIT :limit;
 
 -- ---------------------------------------------------------------------------

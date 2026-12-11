@@ -85,6 +85,20 @@ CHECKS = [
     ("cross", "movie.edition_count 与实际版本数一致",
      "SELECT COUNT(*) FROM (SELECT m.movie_id FROM movie m JOIN product_edition e ON e.movie_id=m.movie_id "
      "GROUP BY m.movie_id HAVING m.edition_count<>COUNT(e.product_id))", 0, "assert"),
+    # --- 上映/发售日期口径（作业 §七 任务6）---
+    ("release_date", "推断值不得写入 value_date/value_year",
+     "SELECT COUNT(*) FROM release_date WHERE status='inferred' AND (value_year IS NOT NULL OR value_date IS NOT NULL)",
+     0, "assert"),
+    ("release_date", "推断行必须有条件性上界",
+     "SELECT COUNT(*) FROM release_date WHERE status='inferred' AND inferred_bound_year IS NULL", 0, "assert"),
+    ("release_date", "推断上界不得晚于评论最早时间所在年",
+     "SELECT COUNT(*) FROM release_date WHERE status='inferred' AND inferred_bound_date IS NULL", 0, "assert"),
+    ("product_edition", "product_release_year 与发售日年份一致",
+     "SELECT COUNT(*) FROM product_edition WHERE product_release_year IS NOT NULL AND "
+     "product_release_year <> CAST(substr(replace(product_release_date,',',' '),-4) AS INTEGER)", 0, "assert"),
+    ("product_edition", "product_release_iso 年份与 product_release_year 一致",
+     "SELECT COUNT(*) FROM product_edition WHERE product_release_iso IS NOT NULL AND "
+     "CAST(substr(product_release_iso,1,4) AS INTEGER) <> product_release_year", 0, "assert"),
 ]
 
 

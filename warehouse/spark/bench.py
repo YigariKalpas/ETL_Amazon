@@ -32,7 +32,8 @@ SCHEMAS = {
         StructField("product_id", StringType()), StructField("movie_id", StringType()),
         StructField("media_format", StringType()), StructField("language", StringType()),
         StructField("discs", StringType()), StructField("studio", StringType()),
-        StructField("product_release_date", StringType()), StructField("classification", StringType()),
+        StructField("product_release_date", StringType()), StructField("product_release_iso", StringType()),
+        StructField("product_release_year", IntegerType()), StructField("classification", StringType()),
         StructField("breadcrumb_top", StringType())])),
     "raw_person": ("person.csv", StructType([
         StructField("person_id", StringType()), StructField("canonical_name", StringType()),
@@ -46,7 +47,8 @@ SCHEMAS = {
         StructField("value_year", IntegerType()), StructField("precision", StringType()),
         StructField("status", StringType()), StructField("source", StringType()),
         StructField("method", StringType()), StructField("condition", StringType()),
-        StructField("confidence", DoubleType())])),
+        StructField("confidence", DoubleType()), StructField("inferred_bound_date", StringType()),
+        StructField("inferred_bound_year", IntegerType())])),
     "raw_product_classification": ("product_classification.csv", StructType([
         StructField("product_id", StringType()), StructField("classification", StringType()),
         StructField("labels", StringType()), StructField("review_required", StringType()),
@@ -63,10 +65,10 @@ SCHEMAS = {
 
 VIEWS = {
     "movie": "SELECT movie_id, canonical_title AS title, norm_title, work_type, release_year AS year FROM raw_movie",
-    "product_edition": "SELECT product_id, movie_id, classification FROM raw_product_edition",
+    "product_edition": "SELECT product_id, movie_id, classification, product_release_iso, product_release_year FROM raw_product_edition",
     "person": "SELECT person_id, canonical_name AS name FROM raw_person",
     "movie_person": "SELECT movie_id, person_id, role FROM raw_movie_person",
-    "release_date": "SELECT movie_id, value_date, value_year FROM raw_release_date",
+    "release_date": "SELECT movie_id, value_date, value_year, status, inferred_bound_year FROM raw_release_date",
     "product_classification": "SELECT product_id, classification FROM raw_product_classification",
     "review": "SELECT review_id, product_id, reviewer_id, score FROM raw_review",
 }
@@ -74,10 +76,10 @@ VIEWS = {
 QUERIES = [
     ("Q01", "按年统计电影数",
      "SELECT year, COUNT(*) AS movies FROM movie WHERE year IS NOT NULL GROUP BY year ORDER BY year"),
-    ("Q02", "按年月统计电影数",
-     "SELECT substr(value_date,1,7) AS ym, COUNT(*) AS movies FROM release_date WHERE value_date IS NOT NULL GROUP BY substr(value_date,1,7) ORDER BY ym"),
-    ("Q03", "按季度统计电影数",
-     "SELECT value_year AS y, quarter(to_date(value_date)) AS q, COUNT(*) AS movies FROM release_date WHERE value_date IS NOT NULL GROUP BY value_year, quarter(to_date(value_date)) ORDER BY y, q"),
+    ("Q02", "按商品发售年月统计版本数",
+     "SELECT substr(product_release_iso,1,7) AS ym, COUNT(*) AS editions FROM product_edition WHERE product_release_iso IS NOT NULL GROUP BY substr(product_release_iso,1,7) ORDER BY ym"),
+    ("Q03", "按商品发售季度统计版本数",
+     "SELECT CAST(substr(product_release_iso,1,4) AS INT) AS y, quarter(to_date(product_release_iso)) AS q, COUNT(*) AS editions FROM product_edition WHERE product_release_iso IS NOT NULL GROUP BY substr(product_release_iso,1,4), quarter(to_date(product_release_iso)) ORDER BY y, q"),
     ("Q04", "按片名查版本数",
      "SELECT m.title, COUNT(DISTINCT e.product_id) AS editions FROM movie m JOIN product_edition e ON e.movie_id=m.movie_id GROUP BY m.title ORDER BY editions DESC LIMIT 20"),
     ("Q05", "按导演统计电影数",
@@ -97,6 +99,10 @@ QUERIES = [
     ("Q10", "组合：高评分评论数 Top 电影",
      "SELECT m.title, COUNT(*) AS reviews FROM review r JOIN product_edition e ON e.product_id=r.product_id "
      "JOIN movie m ON m.movie_id=e.movie_id WHERE r.score >= 4 GROUP BY m.title ORDER BY reviews DESC LIMIT 20"),
+    ("Q11", "按商品发售年统计版本数",
+     "SELECT product_release_year AS year, COUNT(*) AS editions FROM product_edition WHERE product_release_year IS NOT NULL GROUP BY product_release_year ORDER BY year"),
+    ("Q12", "按推断上界年统计作品数",
+     "SELECT inferred_bound_year AS bound_year, COUNT(*) AS movies FROM release_date WHERE status='inferred' AND inferred_bound_year IS NOT NULL GROUP BY inferred_bound_year ORDER BY bound_year"),
 ]
 
 

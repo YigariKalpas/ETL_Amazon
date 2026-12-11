@@ -32,6 +32,31 @@ QUERIES = {
             "sql": "SELECT release_year AS year, COUNT(*) AS movies FROM movie "
                    "WHERE release_year IS NOT NULL GROUP BY release_year ORDER BY year",
             "cypher": "MATCH (m:Movie) WHERE m.year > 0 RETURN m.year AS year, count(*) AS movies ORDER BY year"},
+    "Q02": {"name": "按商品发售年月统计版本数",
+            "sql": "SELECT substr(product_release_iso,1,7) AS ym, COUNT(*) AS editions "
+                   "FROM product_edition WHERE product_release_iso IS NOT NULL GROUP BY ym ORDER BY ym",
+            "cypher": None},
+    "Q03": {"name": "按商品发售季度统计版本数",
+            "sql": "SELECT CAST(substr(product_release_iso,1,4) AS INTEGER) AS y, "
+                   "(CAST(substr(product_release_iso,6,2) AS INTEGER)+2)/3 AS q, COUNT(*) AS editions "
+                   "FROM product_edition WHERE product_release_iso IS NOT NULL GROUP BY y, q ORDER BY y, q",
+            "cypher": None},
+    "Q11": {"name": "按商品发售年统计版本数",
+            "sql": "SELECT product_release_year AS year, COUNT(*) AS editions FROM product_edition "
+                   "WHERE product_release_year IS NOT NULL GROUP BY product_release_year ORDER BY year",
+            "cypher": None},
+    "Q12": {"name": "按推断上界年统计作品数（inferred）",
+            "sql": "SELECT inferred_bound_year AS bound_year, COUNT(*) AS movies FROM release_date "
+                   "WHERE status='inferred' AND inferred_bound_year IS NOT NULL "
+                   "GROUP BY inferred_bound_year ORDER BY bound_year",
+            "cypher": None},
+    "Q13": {"name": "上映信息覆盖与缺失（已核实/推断/缺失）",
+            "sql": "SELECT status, COUNT(*) AS movies, "
+                   "SUM(CASE WHEN value_year IS NOT NULL THEN 1 ELSE 0 END) AS with_release_year, "
+                   "SUM(CASE WHEN inferred_bound_year IS NOT NULL THEN 1 ELSE 0 END) AS with_inferred_bound, "
+                   "MIN(value_year) AS min_year, MAX(value_year) AS max_year "
+                   "FROM release_date GROUP BY status ORDER BY status",
+            "cypher": None},
     "Q04": {"name": "按片名查版本数 Top20",
             "sql": "SELECT m.canonical_title AS title, COUNT(DISTINCT e.product_id) AS editions "
                    "FROM movie m JOIN product_edition e ON e.movie_id=m.movie_id "
@@ -52,7 +77,7 @@ QUERIES = {
                    " GROUP BY p.person_id ORDER BY movies DESC LIMIT 20",
             "cypher": "MATCH (p:Person)-[:ACTED_IN]->(m:Movie) RETURN p.name AS actor, "
                       "count(m) AS movies ORDER BY movies DESC LIMIT 20"},
-    "Q07": {"name": "演员-导演合作 Top20（已排除同一人）",
+    "Q07": {"name": "演员-导演合作 Top20",
             "sql": "SELECT a.canonical_name AS actor, d.canonical_name AS director, "
                    "COUNT(DISTINCT ma.movie_id) AS together "
                    "FROM movie_person ma "
@@ -82,6 +107,22 @@ QUERIES = {
                    "GROUP BY m.canonical_title HAVING COUNT(*) >= 20 AND AVG(r.score) >= 4 "
                    "ORDER BY reviews DESC LIMIT 20",
             "cypher": None},
+    "R5": {"name": "按作品统计评论数与均分 Top20（口径见查询规范）",
+           "sql": "SELECT e.movie_id, m.canonical_title, COUNT(r.review_id) AS review_n, "
+                  "ROUND(AVG(r.score),3) AS avg_score FROM review r "
+                  "JOIN product_edition e ON e.product_id=r.product_id "
+                  "JOIN movie m ON m.movie_id=e.movie_id "
+                  "GROUP BY e.movie_id ORDER BY review_n DESC LIMIT 20",
+           "cypher": None},
+    "L1": {"name": "血缘示例：某电影字段的最终值与候选（自动取样）",
+           "sql": "SELECT fs.entity_id, fs.field_name, fs.status, fs.reason, fs.candidates, "
+                  "fa.raw_value, fa.normalized_value, fa.source_record_id, fa.locator "
+                  "FROM field_selection fs LEFT JOIN field_assertion fa "
+                  "ON fa.assertion_id=fs.selected_assertion_id "
+                  "WHERE fs.entity_type='movie' "
+                  "AND fs.entity_id=(SELECT entity_id FROM field_selection WHERE entity_type='movie' LIMIT 1) "
+                  "ORDER BY fs.field_name LIMIT 50",
+           "cypher": None},
     "G11": {"name": "演员-演员合作网络 Top20（仅图）",
             "sql": None,
             "cypher": "MATCH (a:Person)-[:ACTED_IN]->(m:Movie)<-[:ACTED_IN]-(b:Person) "

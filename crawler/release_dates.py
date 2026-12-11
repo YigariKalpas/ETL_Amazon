@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime as dt
 import io
 import json
 import os
@@ -86,17 +87,21 @@ def main(argv=None) -> int:
         if movie_id in verified:
             continue
         if movie_id in earliest:
+            # 最早评论时间不是上映日期：仅作为“上映不晚于该时间”的条件性上界单独保存，
+            # value_date / value_year 保持缺失，避免推断值冒充已核实日期（作业 §七 任务6）。
             flagged += 1
-            rows.append([movie_id, "", "", "day", "inferred", "reviews", "earliest_review_time",
+            bound = dt.datetime.utcfromtimestamp(earliest[movie_id])
+            rows.append([movie_id, "", "", "unknown", "inferred", "reviews", "earliest_review_time",
                          "上映不晚于最早评论时间（评论非预售且作品匹配成立时方可作为上界）",
-                         0.3, ""])
+                         0.3, "", bound.date().isoformat(), bound.year])
         else:
-            rows.append([movie_id, "", "", "", "missing", "", "", "", 0.0, ""])
+            rows.append([movie_id, "", "", "unknown", "missing", "", "", "", 0.0, "", "", ""])
 
     with io.open(os.path.join(args.out, "release_date.csv"), "w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["movie_id", "value_date", "value_year", "precision", "status", "source",
-                    "method", "condition", "confidence", "retrieved_at"])
+                    "method", "condition", "confidence", "retrieved_at",
+                    "inferred_bound_date", "inferred_bound_year"])
         w.writerows(rows)
 
     dist = defaultdict(int)

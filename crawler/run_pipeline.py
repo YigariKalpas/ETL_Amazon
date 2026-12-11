@@ -120,25 +120,6 @@ def main(argv=None) -> int:
 
 
 def _run_steps(args, lock_path):
-    # 【KEY-151】全局管线锁：调度器与暂停监听器可能同时触发，两个管线并发写 target.db
-    # 会互相拖慢（实测并发跑 9.9 小时）并有写坏风险。
-    lock_path = os.path.join(ROOT, "data", "staging", "pipeline.lock")
-    if os.path.isfile(lock_path):
-        age = time.time() - os.path.getmtime(lock_path)
-        if age < 3 * 3600:
-            print("another pipeline seems running (lock age %.0fs); exit" % age)
-            return 0
-    io.open(lock_path, "w", encoding="utf-8").write(str(os.getpid()))
-    try:
-        return _run_steps(args, lock_path)
-    finally:
-        try:
-            os.remove(lock_path)
-        except OSError:
-            pass
-
-
-def _run_steps(args, lock_path):
     os.makedirs(LOGDIR, exist_ok=True)
     log_path = os.path.join(LOGDIR, "pipeline.log")
     t0 = time.time()

@@ -54,11 +54,15 @@ CREATE TABLE IF NOT EXISTS product_edition (
     discs                 TEXT,
     studio                TEXT,
     product_release_date  TEXT,
+    product_release_iso   TEXT,
+    product_release_year  INTEGER,
     snapshot_path         TEXT,
     classification        TEXT,
     breadcrumb_top        TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_edition_movie ON product_edition(movie_id);
+CREATE INDEX IF NOT EXISTS ix_edition_year ON product_edition(product_release_year);
+CREATE INDEX IF NOT EXISTS ix_edition_iso ON product_edition(product_release_iso);
 
 CREATE TABLE IF NOT EXISTS product_movie (
     product_id    TEXT NOT NULL,
@@ -176,17 +180,20 @@ CREATE TABLE IF NOT EXISTS field_selection (
 );
 
 CREATE TABLE IF NOT EXISTS release_date (
-    movie_id     TEXT PRIMARY KEY,
-    value_date   TEXT,
-    value_year   INTEGER,
-    precision    TEXT,
-    status       TEXT NOT NULL,
-    source       TEXT,
-    method       TEXT,
-    condition    TEXT,
-    confidence   NUMERIC(4,2),
-    retrieved_at TEXT
+    movie_id             TEXT PRIMARY KEY,
+    value_date           TEXT,
+    value_year           INTEGER,
+    precision            TEXT,
+    status               TEXT NOT NULL,      -- verified / inferred / missing
+    source               TEXT,
+    method               TEXT,
+    condition            TEXT,
+    confidence           NUMERIC(4,2),
+    retrieved_at         TEXT,
+    inferred_bound_date  TEXT,               -- 条件性上界（不晚于），不覆盖真实上映日期
+    inferred_bound_year  INTEGER
 );
+CREATE INDEX IF NOT EXISTS ix_release_bound_year ON release_date(inferred_bound_year);
 
 CREATE TABLE IF NOT EXISTS quality_issue (
     issue_id    TEXT PRIMARY KEY,

@@ -14,11 +14,13 @@ OUT = os.path.join(ROOT, "warehouse", "bench", "results_sql.csv")
 QUERIES = [
     ("Q01", "按年统计电影数",
      "SELECT release_year AS year, COUNT(*) AS movies FROM movie WHERE release_year IS NOT NULL GROUP BY release_year ORDER BY year"),
-    ("Q02", "按年月统计电影数",
-     "SELECT substr(value_date,1,7) AS ym, COUNT(*) AS movies FROM release_date WHERE value_date IS NOT NULL GROUP BY 1 ORDER BY ym"),
-    ("Q03", "按季度统计电影数",
-     "SELECT value_year AS y, (CAST(substr(value_date,6,2) AS INTEGER)+2)/3 AS q, COUNT(*) AS movies "
-     "FROM release_date WHERE value_date IS NOT NULL GROUP BY value_year, q ORDER BY y, q"),
+    ("Q02", "按商品发售年月统计版本数",
+     "SELECT substr(product_release_iso,1,7) AS ym, COUNT(*) AS editions FROM product_edition "
+     "WHERE product_release_iso IS NOT NULL GROUP BY ym ORDER BY ym"),
+    ("Q03", "按商品发售季度统计版本数",
+     "SELECT CAST(substr(product_release_iso,1,4) AS INTEGER) AS y, "
+     "(CAST(substr(product_release_iso,6,2) AS INTEGER)+2)/3 AS q, COUNT(*) AS editions "
+     "FROM product_edition WHERE product_release_iso IS NOT NULL GROUP BY y, q ORDER BY y, q"),
     ("Q04", "按片名查版本数",
      "SELECT m.canonical_title, COUNT(DISTINCT e.product_id) AS editions FROM movie m JOIN product_edition e ON e.movie_id=m.movie_id GROUP BY m.canonical_title ORDER BY editions DESC LIMIT 20"),
     ("Q05", "按导演统计电影数",
@@ -38,6 +40,12 @@ QUERIES = [
     ("Q10", "组合：高评分评论数 Top 电影",
      "SELECT m.canonical_title, COUNT(*) AS reviews FROM review r JOIN product_edition e ON e.product_id=r.product_id "
      "JOIN movie m ON m.movie_id=e.movie_id WHERE r.score >= 4 GROUP BY m.canonical_title ORDER BY reviews DESC LIMIT 20"),
+    ("Q11", "按商品发售年统计版本数",
+     "SELECT product_release_year AS year, COUNT(*) AS editions FROM product_edition "
+     "WHERE product_release_year IS NOT NULL GROUP BY product_release_year ORDER BY year"),
+    ("Q12", "按推断上界年统计作品数",
+     "SELECT inferred_bound_year AS bound_year, COUNT(*) AS movies FROM release_date "
+     "WHERE status='inferred' AND inferred_bound_year IS NOT NULL GROUP BY inferred_bound_year ORDER BY bound_year"),
 ]
 
 

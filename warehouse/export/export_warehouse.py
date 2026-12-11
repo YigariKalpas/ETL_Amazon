@@ -23,11 +23,12 @@ OUT = os.path.join(ROOT, "warehouse", "data")
 SIMPLE = {
     "movie": "SELECT movie_id, canonical_title, norm_title, work_type, release_year, status, edition_count FROM movie",
     "product_edition": ("SELECT product_id, movie_id, media_format, language, discs, studio, "
-                        "product_release_date, classification, breadcrumb_top FROM product_edition"),
+                        "product_release_date, product_release_iso, product_release_year, "
+                        "classification, breadcrumb_top FROM product_edition"),
     "person": "SELECT person_id, canonical_name, status FROM person",
     "movie_person": "SELECT movie_id, person_id, role, billing_order, source FROM movie_person",
     "release_date": ("SELECT movie_id, value_date, value_year, precision, status, source, method, "
-                     "confidence FROM release_date"),
+                     "condition, confidence, inferred_bound_date, inferred_bound_year FROM release_date"),
     "product_classification": ("SELECT product_id, classification, labels, review_required, rule_id, "
                                "strength, collection_status FROM product_classification"),
 }
