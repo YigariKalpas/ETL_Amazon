@@ -43,6 +43,38 @@ def main():
         tc.close()
     eff = json.load(io.open(EFF, encoding="utf-8")) if os.path.isfile(EFF) else {}
     cov = json.load(io.open(COV, encoding="utf-8")) if os.path.isfile(COV) else {}
+    # 【2026-12-11】覆盖率改为直接由目标层实时计算：旧的 summary.json 还停留在 11 月采集中间态
+    # （109,107 页 / 64,943 作品），与当前 227,322 页 / 165,695 作品不一致。
+    cov_live = {}
+    if os.path.isfile(TARGET):
+        tc = sqlite3.connect("file:%s?mode=ro" % TARGET, uri=True)
+        n_movie = t.get("movie", 0)
+        n_rev = t.get("review", 0)
+        checks = [
+            ("movie.canonical_title", "SELECT COUNT(*), SUM(CASE WHEN canonical_title IS NOT NULL AND canonical_title<>'' THEN 1 ELSE 0 END) FROM movie"),
+            ("movie.release_year", "SELECT COUNT(*), SUM(CASE WHEN release_year IS NOT NULL THEN 1 ELSE 0 END) FROM movie"),
+            ("product_edition.media_format", "SELECT COUNT(*), SUM(CASE WHEN media_format IS NOT NULL AND media_format<>'' THEN 1 ELSE 0 END) FROM product_edition"),
+            ("product_edition.language", "SELECT COUNT(*), SUM(CASE WHEN language IS NOT NULL AND language<>'' THEN 1 ELSE 0 END) FROM product_edition"),
+            ("product_edition.studio", "SELECT COUNT(*), SUM(CASE WHEN studio IS NOT NULL AND studio<>'' THEN 1 ELSE 0 END) FROM product_edition"),
+            ("product_edition.discs", "SELECT COUNT(*), SUM(CASE WHEN discs IS NOT NULL AND discs<>'' THEN 1 ELSE 0 END) FROM product_edition"),
+            ("product_edition.product_release_date", "SELECT COUNT(*), SUM(CASE WHEN product_release_date IS NOT NULL AND product_release_date<>'' THEN 1 ELSE 0 END) FROM product_edition"),
+            ("product_edition.classification", "SELECT COUNT(*), SUM(CASE WHEN classification IS NOT NULL THEN 1 ELSE 0 END) FROM product_edition"),
+            ("movie_person.director", "SELECT (SELECT COUNT(*) FROM movie), (SELECT COUNT(DISTINCT movie_id) FROM movie_person WHERE role='director')"),
+            ("movie_person.actor", "SELECT (SELECT COUNT(*) FROM movie), (SELECT COUNT(DISTINCT movie_id) FROM movie_person WHERE role='actor')"),
+            ("release_date.inferred_bound_year", "SELECT COUNT(*), SUM(CASE WHEN inferred_bound_year IS NOT NULL THEN 1 ELSE 0 END) FROM release_date"),
+            ("review.score", "SELECT COUNT(*), SUM(CASE WHEN score IS NOT NULL THEN 1 ELSE 0 END) FROM review"),
+            ("review.review_time", "SELECT COUNT(*), SUM(CASE WHEN review_time_iso IS NOT NULL THEN 1 ELSE 0 END) FROM review"),
+        ]
+        cov_live = {"success_pages": ok, "identified_works": n_movie,
+                    "identification_rate": round(100.0 * n_movie / TOTAL, 3),
+                    "sample_rate": round(100.0 * ok / TOTAL, 3), "fields": []}
+        for name, sql in checks:
+            try:
+                tot, hit = tc.execute(sql).fetchone()
+                cov_live["fields"].append((name, hit or 0, tot or 0))
+            except sqlite3.Error:
+                pass
+        tc.close()
     files = glob.glob(os.path.join(ROOT, "data", "raw", "pages", "*", "*.html.gz"))
     size_mb = sum(os.path.getsize(f) for f in files) / 1024.0 / 1024.0 if files else 0
 
@@ -59,7 +91,8 @@ def main():
     L.append("| 占全部产品 | %.2f%%（%d / %d） |" % (100.0 * ok / TOTAL, ok, TOTAL))
 
     L += ["", "## 二、效率", "",
-          "> 波次口径：只统计合规波次采集（不含代理轮换实验页，实验页见 docs/采集效率优化_5000页实验.md）。", "",
+          "> 波次口径：只统计合规波次采集（不含代理轮换实验页，实验页见 docs/采集效率优化_5000页实验.md）。",
+          "> 注：本节数据来自采集中期的 efficiency.json（11 月波次统计），采集收尾结论见 docs/采集收尾说明.md。", "",
           "| 指标 | 值 |", "|---|---|"]
     if eff:
         L.append("| 轮次 | %d |" % eff.get("runs", 0))
@@ -76,17 +109,20 @@ def main():
         L.append("| %s | %d |" % (k, v))
 
     L += ["", "## 四、覆盖率", "", "| 指标 | 值 |", "|---|---|"]
-    if cov:
+    if cov_live:
+        L.append("| 成功页面（采集） | %s |" % cov_live["success_pages"])
+        L.append("| 已识别作品（movie） | %s |" % cov_live["identified_works"])
+        L.append("| 识别率（全部产品） | %s%% |" % cov_live["identification_rate"])
+        L.append("| 成功页占比 | %s%% |" % cov_live["sample_rate"])
+        L += ["", "| 字段（目标层） | 已填充 | 分母 | 覆盖率 |", "|---|---|---|---|"]
+        for name, hit, tot in cov_live["fields"]:
+            pct = (100.0 * hit / tot) if tot else 0.0
+            L.append("| %s | %d | %d | %.2f%% |" % (name, hit, tot, pct))
+    elif cov:
         L.append("| 成功页面 | %s |" % cov.get("success_pages"))
         L.append("| 已识别作品 | %s |" % cov.get("identified_works"))
         L.append("| 识别率（全部产品） | %s%% |" % cov.get("identification_rate"))
         L.append("| 采样率 | %s%% |" % cov.get("sample_rate"))
-        fm = cov.get("field_coverage_movie", {})
-        fp = cov.get("field_coverage_page", {})
-        if fm and fp:
-            L += ["", "| 字段 | 作品级 | 页面级 |", "|---|---|---|"]
-            for k in fm:
-                L.append("| %s | %s | %s |" % (k, fm[k], fp.get(k, "-")))
 
     L += ["", "## 五、复现入口", "",
           "    .venv\\Scripts\\python.exe crawler\\run_pipeline.py      # 全量管线",
