@@ -204,8 +204,23 @@ def load_spark():
 SPARK_MS = load_spark()
 
 
-def run_sqlite(qid, retries=3):
-    sql = QUERIES[qid]["sql"]
+def apply_limit(text, limit):
+    """让 TOP N 查询的行数由请求参数控制（扩大采样：默认 200，最大 5000）。"""
+    if not text:
+        return text
+    if "{limit}" in text:
+        return text.replace("{limit}", str(limit))
+    s = text.rstrip()
+    low = s.lower()
+    if low.endswith("limit 20"):
+        return s[:-len("LIMIT 20")] + "LIMIT %d" % limit
+    if low.endswith("limit 50"):
+        return s[:-len("LIMIT 50")] + "LIMIT %d" % limit
+    return text
+
+
+def run_sqlite(qid, retries=3, limit=200):
+    sql = apply_limit(QUERIES[qid]["sql"], limit)
     last = None
     for _ in range(retries):
         try:
@@ -225,11 +240,11 @@ def run_sqlite(qid, retries=3):
     raise last
 
 
-def run_graph(qid):
+def run_graph(qid, limit=200):
     import kuzu
     conn = kuzu.Connection(kuzu.Database(KUZU_DB))
     t0 = time.time()
-    res = conn.execute(QUERIES[qid]["cypher"])
+    res = conn.execute(apply_limit(QUERIES[qid]["cypher"], limit))
     cols = res.get_column_names()
     rows = []
     while res.has_next():
@@ -255,7 +270,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, open(PAGE, "rb").read(), "text/html; charset=utf-8")
                 return
             if u.path == "/api/queries":
-                payload = {k: {"name": v["name"], "sql": bool(v["sql"]), "cypher": bool(v["cypher"])}
+                payload = {k: {"name": v["name"], "sql": v["sql"], "cypher": v["cypher"]}
                            for k, v in QUERIES.items()}
                 self._send(200, json.dumps(payload, ensure_ascii=False).encode(), "application/json; charset=utf-8")
                 return
@@ -275,6 +290,16 @@ class Handler(BaseHTTPRequestHandler):
                 q = parse_qs(u.query)
                 qid = (q.get("qid") or ["Q07"])[0]
                 engine = (q.get("engine") or ["sqlite"])[0]
+                try:
+                    limit = int((q.get("limit") or ["200"])[0])
+                except ValueError:
+                    limit = 200
+                limit = max(1, min(limit, 5000))
+                offset = 0
+                try:
+                    offset = max(0, int((q.get("offset") or ["0"])[0]))
+                except ValueError:
+                    offset = 0
                 if qid not in QUERIES:
                     self._send(404, b'{"error":"unknown qid"}', "application/json")
                     return
@@ -282,12 +307,12 @@ class Handler(BaseHTTPRequestHandler):
                     if engine == "sqlite":
                         if not QUERIES[qid]["sql"]:
                             raise ValueError("该查询没有 SQL 版本")
-                        cols, rows, ms = run_sqlite(qid)
+                        cols, rows, ms = run_sqlite(qid, limit=limit)
                         payload = {"query": qid, "engine": "sqlite", "cols": cols, "rows": rows, "ms": ms}
                     elif engine == "graph":
                         if not QUERIES[qid]["cypher"]:
                             raise ValueError("该查询在图模型上没有对应关系（如评论聚合）")
-                        cols, rows, ms = run_graph(qid)
+                        cols, rows, ms = run_graph(qid, limit=limit)
                         payload = {"query": qid, "engine": "graph", "cols": cols, "rows": rows, "ms": ms}
                     elif engine == "spark":
                         ms = SPARK_MS.get(qid)
@@ -295,7 +320,14 @@ class Handler(BaseHTTPRequestHandler):
                                    "rows": [[ms]], "ms": ms, "note": "Spark 为基准预跑结果"}
                     else:
                         raise ValueError("未知引擎")
-                    payload["rows"] = (payload.get("rows") or [])[:50]
+                    all_rows = payload.get("rows") or []
+                    payload["total"] = len(all_rows)
+                    payload["limit"] = limit
+                    payload["offset"] = offset
+                    payload["rows"] = all_rows[offset:offset + limit]
+                    payload["returned"] = len(payload["rows"])
+                    payload["sql"] = QUERIES[qid]["sql"]
+                    payload["cypher"] = QUERIES[qid]["cypher"]
                 except Exception as e:
                     payload = {"query": qid, "engine": engine,
                                "error": type(e).__name__ + ": " + str(e)[:160]}

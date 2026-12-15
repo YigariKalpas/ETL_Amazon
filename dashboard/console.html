@@ -1,85 +1,255 @@
 <!doctype html>
 <html lang="zh">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>三存储查询控制台</title>
 <style>
-body{font-family:"Microsoft YaHei",Segoe UI,sans-serif;margin:22px;background:#f8fafc;color:#0f172a}
-h1{font-size:20px;margin:0 0 10px}
-.ctl{background:#fff;padding:12px 16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:12px}
-select,button{font-size:14px;padding:6px 10px;margin-right:8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff}
-button{background:#4f46e5;color:#fff;border:none;cursor:pointer}
-button:hover{background:#4338ca}
-button.ghost{background:#fff;color:#4f46e5;border:1px solid #c7d2fe}
-table{border-collapse:collapse;background:#fff;width:100%;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-th,td{border-bottom:1px solid #e2e8f0;padding:6px 10px;font-size:13px;text-align:left}
-th{background:#eef2ff}
-.bar{height:16px;border-radius:3px;display:inline-block;vertical-align:middle}
-.meta{color:#475569;font-size:13px;margin:8px 0}
-.err{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13px;display:none}
+:root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--accent:#4f46e5;--accent2:#4338ca;--ok:#059669;--err:#dc2626;--warn:#d97706}
+*{box-sizing:border-box}
+body{font-family:"Microsoft YaHei",Segoe UI,system-ui,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#312e81,#4f46e5);color:#fff;padding:18px 26px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{background:rgba(255,255,255,.16);border-radius:999px;padding:3px 12px;font-size:12px}
+.chip.bad{background:rgba(220,38,38,.5)}
+main{padding:18px 26px;max-width:1400px}
+.card{background:var(--card);border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.08),0 8px 24px -18px rgba(15,23,42,.35);padding:14px 18px;margin-bottom:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{font-size:13px;color:var(--muted)}
+select,input[type=text]{font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);min-width:120px}
+select#qid{min-width:340px;max-width:100%}
+button{font-size:14px;padding:8px 14px;border-radius:8px;border:none;background:var(--accent);color:#fff;cursor:pointer;transition:.15s}
+button:hover{background:var(--accent2)}
+button:disabled{opacity:.5;cursor:wait}
+button.ghost{background:#fff;color:var(--accent);border:1px solid #c7d2fe}
+button.ghost:hover{background:#eef2ff}
+button.mini{padding:3px 9px;font-size:12px;border-radius:6px}
+.meta{color:var(--muted);font-size:13px;margin:6px 0 0}
+.err{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:9px 13px;border-radius:8px;margin:10px 0;font-size:13px;display:none;white-space:pre-wrap}
+pre.sql{background:#0f172a;color:#e2e8f0;padding:12px 14px;border-radius:8px;overflow:auto;font-size:12px;line-height:1.6;margin:10px 0 0;max-height:220px}
+.timing{display:flex;flex-direction:column;gap:6px}
+.timing .t{display:flex;align-items:center;gap:8px;font-size:13px}
+.timing .t .name{width:66px;color:var(--muted)}
+.timing .t .bar{height:16px;border-radius:4px;transition:width .25s}
+.timing .t .val{font-variant-numeric:tabular-nums;color:#334155}
+.tbl-wrap{background:var(--card);border-radius:12px;box-shadow:0 1px 3px rgba(15,23,42,.08);overflow:hidden;margin-bottom:14px}
+.tbl-tools{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.tbl-scroll{overflow:auto;max-height:520px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:7px 12px;text-align:left;white-space:nowrap}
+td.wrap{white-space:normal;max-width:520px;word-break:break-word}
+th{background:#eef2ff;position:sticky;top:0;cursor:pointer;user-select:none;z-index:1}
+th:hover{background:#e0e7ff}
+tbody tr:nth-child(even){background:#f8fafc}
+tbody tr:hover{background:#eef2ff}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.null{color:#94a3b8}
+.pager{display:flex;gap:8px;align-items:center;padding:8px 14px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.pager button{padding:4px 10px;font-size:12px}
+.chart-svg{display:block;margin-top:10px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #c7d2fe;border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.two{grid-template-columns:1fr}select#qid{min-width:200px}}
 </style>
-<h1>三存储查询控制台</h1>
-<div class="ctl">
-  <label>查询：</label>
-  <select id="qid"></select>
-  <button onclick="run('sqlite')">SQLite</button>
-  <button onclick="run('graph')">图 Cypher</button>
-  <button onclick="run('spark')">Spark(预跑)</button>
-  <button class="ghost" onclick="runAll()">三存储对比</button>
-</div>
-<div class="meta" id="meta">选择查询后点击执行。Q07 已排除“同一人兼任演员与导演”；年份类查询区分三种语义：上映年（Q01，仅已核实）、商品发售年（Q11）、推断上界年（Q12，仅上界）；Q17/Q21 属全表聚合，需 20 秒级。</div>
-<div class="err" id="err"></div>
-<div class="ctl" id="chart"></div>
-<table id="tbl"></table>
+<header>
+  <h1>三存储查询控制台</h1>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <label for="qid">查询</label>
+      <select id="qid"></select>
+      <label for="limit">采样行数</label>
+      <select id="limit">
+        <option value="20">20</option>
+        <option value="50">50</option>
+        <option value="100">100</option>
+        <option value="200" selected>200</option>
+        <option value="500">500</option>
+        <option value="5000">全部</option>
+      </select>
+      <button id="b-sqlite" onclick="run('sqlite')">SQLite</button>
+      <button id="b-graph" onclick="run('graph')">图 Cypher</button>
+      <button id="b-spark" onclick="run('spark')">Spark(预跑)</button>
+      <button class="ghost" onclick="runAll()">三存储对比</button>
+      <button class="ghost mini" onclick="toggleSql()">查看 SQL / Cypher</button>
+    </div>
+    <div class="meta" id="meta">选择查询后点击引擎执行。Q07 已排除“同一人兼任演员与导演”；年份类查询区分三种语义：上映年（Q01，仅已核实）、商品发售年（Q11）、推断上界年（Q12，仅上界）；Q17/Q21 属全表聚合，需 20 秒级。</div>
+    <div class="err" id="err"></div>
+    <pre class="sql" id="sqlbox" style="display:none"></pre>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <b>本轮耗时对比（ms）</b>
+        <button class="ghost mini" onclick="clearTiming()">清空</button>
+      </div>
+      <div class="timing" id="timing" style="margin-top:10px"></div>
+      <div class="meta" id="timingNote"></div>
+    </div>
+    <div class="card">
+      <b>结果概览</b>
+      <div class="meta" id="summary">尚无结果</div>
+      <div id="datachart"></div>
+    </div>
+  </div>
+
+  <div class="tbl-wrap">
+    <div class="tbl-tools">
+      <label>筛选</label><input type="text" id="filter" placeholder="按任意列过滤…" oninput="state.page=1;renderTable()">
+      <span id="tblinfo"></span>
+      <span style="margin-left:auto"></span>
+      <button class="ghost mini" onclick="exportCsv()">导出 CSV</button>
+    </div>
+    <div class="tbl-scroll"><table id="tbl"></table></div>
+    <div class="pager" id="pager"></div>
+  </div>
+</main>
 <script>
-const MS = {};
-let NAMES = {};
+const COLORS={sqlite:'#64748b',graph:'#6366f1',spark:'#f59e0b'};
+const state={queries:{},data:null,ms:{},sort:{col:null,dir:1},page:1,pageSize:50,filter:''};
+function esc(v){if(v===null||v===undefined)return '<span class="null">—</span>';return String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function showErr(msg){const e=document.getElementById('err');e.style.display=msg?'block':'none';e.textContent=msg||'';}
-async function loadQueries(){
-  const r = await fetch('/api/queries'); const d = await r.json();
-  NAMES = d;
-  const sel = document.getElementById('qid');
-  sel.innerHTML = Object.entries(d).map(([k,v])=>
-    '<option value="'+k+'">'+k+' '+v.name+'</option>').join('');
-  sel.value = 'Q07';
-}
-function renderChart(){
-  const keys = Object.keys(MS).filter(k => MS[k] != null);
-  if(!keys.length){document.getElementById('chart').innerHTML='';return;}
-  const max = Math.max(...keys.map(k=>MS[k]));
-  const colors = {sqlite:'#94a3b8', graph:'#6366f1', spark:'#f59e0b'};
-  let h='<b>本轮耗时对比（ms）</b><br>';
-  for(const k of keys){
-    const w = Math.max(3, Math.round(520*MS[k]/max));
-    h += '<div style="margin:4px 0"><span style="display:inline-block;width:64px">'+k+
-         '</span><span class="bar" style="width:'+w+'px;background:'+(colors[k]||'#64748b')+'"></span> '+MS[k]+' ms</div>';
-  }
-  document.getElementById('chart').innerHTML=h;
-}
-async function run(engine){
-  const qid = document.getElementById('qid').value;
-  showErr('');
-  const meta = document.getElementById('meta');
-  meta.textContent = '执行中：'+qid+' / '+engine+' …';
+async function loadHealth(){
   try{
-    const r = await fetch('/api/query?qid='+qid+'&engine='+engine);
-    const d = await r.json();
-    if(d.error){ showErr(d.error); meta.textContent = qid+' / '+engine+' 失败'; return; }
-    MS[engine] = d.ms;
-    meta.textContent = qid+' ｜ '+engine+' ｜ 行数 '+d.rows.length+' ｜ 耗时 '+d.ms+' ms'+(d.note?'（'+d.note+'）':'');
-    renderChart();
-    let h='<tr>'+d.cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
-    for(const row of d.rows.slice(0,20)){
-      h+='<tr>'+row.map(v=>'<td>'+(v===null?'':v)+'</td>').join('')+'</tr>';
-    }
-    document.getElementById('tbl').innerHTML=h;
-  }catch(e){ showErr('请求失败：'+e); }
+    const h=await (await fetch('/api/health')).json();
+    const chips=[];
+    chips.push('<span class="chip'+(h.db_exists?'':' bad')+'">target.db '+(h.db_mb?Math.round(h.db_mb)+' MB':'缺失')+'</span>');
+    chips.push('<span class="chip'+(h.kuzu_exists&&h.kuzu_module?'':' bad')+'">Kuzu '+(h.kuzu_exists&&h.kuzu_module?'就绪':'缺失')+'</span>');
+    chips.push('<span class="chip">Spark 预跑 '+h.spark_cached+' 条</span>');
+    document.getElementById('chips').innerHTML=chips.join('');
+  }catch(e){document.getElementById('chips').innerHTML='<span class="chip bad">服务未响应</span>';}
+}
+async function loadQueries(){
+  const d=await (await fetch('/api/queries')).json();
+  state.queries=d;
+  const groups={'Q':'基准 Q01–Q22','R':'结果查询 R5','L':'血缘 L1','G':'图 G11'};
+  const sel=document.getElementById('qid');
+  let html='';
+  for(const g of Object.keys(groups)){
+    const items=Object.entries(d).filter(([k])=>k.startsWith(g));
+    if(!items.length)continue;
+    html+='<optgroup label="'+groups[g]+'">'+items.map(([k,v])=>
+      '<option value="'+k+'">'+k+' · '+esc(v.name)+'</option>').join('')+'</optgroup>';
+  }
+  sel.innerHTML=html;sel.value='Q07';
+  sel.onchange=()=>{state.data=null;state.sort={col:null,dir:1};state.page=1;renderTable();renderSummary();renderSql();};
+  renderSql();
+}
+function renderSql(){
+  const box=document.getElementById('sqlbox');
+  const q=state.queries[document.getElementById('qid').value]||{};
+  const txt=[q.sql?'-- SQLite\n'+q.sql:'',q.cypher?'-- Cypher\n'+q.cypher:''].filter(Boolean).join('\n\n');
+  box.textContent=txt||'（无 SQL/Cypher 定义）';
+}
+function toggleSql(){const b=document.getElementById('sqlbox');b.style.display=b.style.display==='none'?'block':'none';renderSql();}
+function renderTiming(){
+  const keys=Object.keys(state.ms);
+  const el=document.getElementById('timing');
+  if(!keys.length){el.innerHTML='<span class="meta">运行查询后显示</span>';return;}
+  const max=Math.max(...keys.map(k=>state.ms[k]),1);
+  el.innerHTML=keys.map(k=>{
+    const ms=state.ms[k];const w=Math.max(4,Math.round(360*ms/max));
+    return '<div class="t"><span class="name">'+k+'</span><div class="bar" style="width:'+w+'px;background:'+(COLORS[k]||'#64748b')+'"></div><span class="val">'+ms.toLocaleString()+' ms</span></div>';
+  }).join('');
+  document.getElementById('timingNote').textContent='当前对比：'+keys.join(' / ')+'（数值为本轮实时执行耗时，Spark 为基准预跑）';
+}
+function clearTiming(){state.ms={};renderTiming();}
+function renderSummary(){
+  const d=state.data;
+  const el=document.getElementById('summary');const ch=document.getElementById('datachart');
+  if(!d||d.error){el.textContent=d&&d.error?('执行失败：'+d.error):'尚无结果';ch.innerHTML='';return;}
+  el.innerHTML='查询 <b>'+d.query+'</b> ｜ 引擎 <b>'+d.engine+'</b> ｜ 返回 <b>'+d.returned+'</b> / 共 <b>'+d.total+'</b> 行 ｜ 耗时 <b>'+d.ms.toLocaleString()+' ms</b>'+(d.note?'（'+esc(d.note)+'）':'');
+  // 数值列自动取前 15 行画小图（扩大采样后只看最大值，避免长尾挤压）
+  let ci=-1;
+  for(let i=d.cols.length-1;i>=0;i--){
+    if(d.rows.slice(0,10).every(r=>r[i]===null||typeof r[i]==='number')){ci=i;break;}
+  }
+  if(ci<0||d.rows.length<2){ch.innerHTML='';return;}
+  const top=d.rows.slice().sort((a,b)=>(b[ci]??-1)-(a[ci]??-1)).slice(0,15);
+  const mx=Math.max(...top.map(r=>r[ci]||0),1);
+  const label=r=>{const i=d.cols.findIndex((c,j)=>j!==ci);return i>=0?String(r[i]??'').slice(0,26):'';};
+  ch.innerHTML='<svg class="chart-svg" width="100%" height="'+(top.length*22)+'">'+top.map((r,i)=>{
+    const w=Math.max(2,Math.round(280*(r[ci]||0)/mx));
+    return '<text x="0" y="'+(i*22+15)+'" font-size="11" fill="#334155">'+esc(label(r))+'</text>'+
+           '<rect x="190" y="'+(i*22+4)+'" width="'+w+'" height="14" rx="3" fill="#818cf8"></rect>'+
+           '<text x="'+(190+w+6)+'" y="'+(i*22+15)+'" font-size="11" fill="#475569">'+Number(r[ci]||0).toLocaleString()+'</text>';
+  }).join('')+'</svg>';
+}
+function renderTable(){
+  const d=state.data;
+  const tbl=document.getElementById('tbl');const pager=document.getElementById('pager');const info=document.getElementById('tblinfo');
+  if(!d||d.error){tbl.innerHTML='';pager.innerHTML='';info.textContent='';return;}
+  let rows=d.rows.slice();
+  const f=state.filter.trim().toLowerCase();
+  if(f)rows=rows.filter(r=>r.some(v=>String(v??'').toLowerCase().includes(f)));
+  if(state.sort.col!==null){
+    const c=state.sort.col,dir=state.sort.dir;
+    rows.sort((a,b)=>{const x=a[c],y=b[c];
+      if(x===y)return 0;if(x===null||x===undefined)return 1;if(y===null||y===undefined)return -1;
+      return (x>y?1:-1)*dir;});
+  }
+  const total=rows.length, pages=Math.max(1,Math.ceil(total/state.pageSize));
+  if(state.page>pages)state.page=pages;
+  const start=(state.page-1)*state.pageSize;
+  const pageRows=rows.slice(start,start+state.pageSize);
+  let h='<thead><tr>'+d.cols.map((c,i)=>{
+    const mark=state.sort.col===i?(state.sort.dir>0?' ▲':' ▼'):'';
+    return '<th onclick="sortBy('+i+')">'+esc(c)+mark+'</th>';
+  }).join('')+'</tr></thead><tbody>';
+  for(const r of pageRows){
+    h+='<tr>'+r.map((v,i)=>{
+      const long=typeof v==='string'&&v.length>60;
+      const num=typeof v==='number';
+      return '<td class="'+(long?'wrap':'')+(num?' num':'')+'">'+esc(v)+'</td>';
+    }).join('')+'</tr>';
+  }
+  tbl.innerHTML=h+'</tbody>';
+  info.textContent='显示 '+(total?start+1:0)+'–'+Math.min(start+state.pageSize,total)+' / '+total+' 行'+(f?'（已筛选，原始 '+d.total+' 行）':'');
+  pager.innerHTML='<button '+ (state.page<=1?'disabled':'') +' onclick="goPage(-1)">上一页</button>'+
+    '<span>第 '+state.page+' / '+pages+' 页（每页 '+state.pageSize+' 行）</span>'+
+    '<button '+(state.page>=pages?'disabled':'')+' onclick="goPage(1)">下一页</button>';
+}
+function sortBy(i){
+  if(state.sort.col===i)state.sort.dir*=-1;else{state.sort.col=i;state.sort.dir=1;}
+  state.page=1;renderTable();
+}
+function goPage(d){state.page=Math.max(1,state.page+d);renderTable();}
+function exportCsv(){
+  const d=state.data;if(!d||d.error)return;
+  const q=c=>'"'+String(c??'').replace(/"/g,'""')+'"';
+  const csv=[d.cols.map(q).join(',')].concat(d.rows.map(r=>r.map(q).join(','))).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download=d.query+'_'+d.engine+'.csv';a.click();
+}
+function setBusy(b){
+  for(const id of ['b-sqlite','b-graph','b-spark']){const el=document.getElementById(id);if(el)el.disabled=b;}
+  const meta=document.getElementById('meta');
+  if(b)meta.innerHTML='<span class="spin"></span>执行中…';
+}
+async function run(engine,silent){
+  const qid=document.getElementById('qid').value;
+  const limit=document.getElementById('limit').value;
+  showErr('');if(!silent)setBusy(true);
+  try{
+    const r=await fetch('/api/query?qid='+encodeURIComponent(qid)+'&engine='+encodeURIComponent(engine)+'&limit='+limit+'&offset=0');
+    const d=await r.json();
+    if(d.error){showErr(qid+' / '+engine+' 失败：'+d.error);if(!silent){document.getElementById('meta').textContent='执行失败';setBusy(false);}return;}
+    state.ms[engine]=d.ms;
+    state.data=d;state.page=1;state.filter='';document.getElementById('filter').value='';
+    document.getElementById('meta').textContent=qid+' · '+state.queries[qid].name+' ｜ '+engine+' ｜ 返回 '+d.returned+' / 共 '+d.total+' 行 ｜ 耗时 '+d.ms.toLocaleString()+' ms'+(d.note?'（'+d.note+'）':'');
+    renderTiming();renderSummary();renderTable();
+  }catch(e){showErr('请求失败：'+e);}
+  if(!silent)setBusy(false);
 }
 async function runAll(){
-  for(const eng of ['sqlite','graph','spark']){
-    await run(eng);
-  }
-  renderChart();
+  for(const eng of ['sqlite','graph','spark']){await run(eng,true);}
+  renderTiming();
 }
-loadQueries();
+loadHealth();loadQueries();renderTiming();
 </script>
 </html>
