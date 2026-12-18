@@ -7,14 +7,22 @@
 接口：
   GET /api/health                 -> 引擎可用性与数据规模
   GET /api/queries                -> 查询清单
-  GET /api/query?qid=Q07&engine=sqlite|graph|spark
+  GET /api/query?qid=Q07&engine=sqlite|graph|spark&limit=200&offset=0
+
+可靠性说明：
+  - 启动时若当前解释器缺少 kuzu，会尝试把项目 .venv 的 site-packages 加入 sys.path 后重试，
+    避免用系统 python 启动时图引擎不可用；
+  - 端口绑定关闭 SO_REUSEADDR（Windows 默认允许同端口多实例监听，会让请求随机打到旧进程，
+    表现为“只有第一次查询正常 / kuzu 时有时无”），第二个实例会直接启动失败而不是静默并存。
 """
 from __future__ import annotations
 
 import csv
 import json
 import os
+import site
 import sqlite3
+import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -26,6 +34,37 @@ SPARK_CSV = os.path.join(ROOT, "warehouse", "bench", "results_spark.csv")
 PAGE = os.path.join(ROOT, "dashboard", "console.html")
 
 JUNK = "('Various','n/a','None','Multi','Jr.','Unknown','Standard Deviants','Sinister Cinema')"
+
+
+def _ensure_kuzu():
+    """允许用系统 python 启动时借用项目 .venv 里的 kuzu（C 扩展随 site-packages 一起可见）。"""
+    try:
+        import kuzu  # noqa: F401
+        return True
+    except Exception:
+        pass
+    venv_site = os.path.join(ROOT, ".venv", "Lib", "site-packages")
+    if os.path.isdir(venv_site) and venv_site not in sys.path:
+        try:
+            site.addsitedir(venv_site)
+        except Exception:
+            pass
+    try:
+        import kuzu  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+KUZU_OK = _ensure_kuzu()
+
+
+def _kuzu_version():
+    try:
+        import kuzu
+        return getattr(kuzu, "__version__", "ok")
+    except Exception:
+        return None
 
 QUERIES = {
     "Q01": {"name": "按年统计电影数",
@@ -278,12 +317,11 @@ class Handler(BaseHTTPRequestHandler):
                 info = {"db_exists": os.path.isfile(DB),
                         "db_mb": round(os.path.getsize(DB) / 1e6, 1) if os.path.isfile(DB) else 0,
                         "kuzu_exists": os.path.exists(KUZU_DB),
-                        "spark_cached": len(SPARK_MS)}
-                try:
-                    import kuzu  # noqa: F401
-                    info["kuzu_module"] = True
-                except Exception:
-                    info["kuzu_module"] = False
+                        "spark_cached": len(SPARK_MS),
+                        "kuzu_module": bool(KUZU_OK),
+                        "kuzu_version": _kuzu_version(),
+                        "python": sys.executable,
+                        "pid": os.getpid()}
                 self._send(200, json.dumps(info, ensure_ascii=False).encode(), "application/json; charset=utf-8")
                 return
             if u.path == "/api/query":
@@ -341,7 +379,21 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, b"not found", "text/plain")
 
 
+class ConsoleServer(ThreadingHTTPServer):
+    # Windows 下 SO_REUSEADDR 允许两个进程同时监听同一端口（请求随机落到旧进程），
+    # 这里显式关闭，保证 8765 只可能有一个控制台实例。
+    allow_reuse_address = False
+    daemon_threads = True
+
+
 if __name__ == "__main__":
-    srv = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
-    print("serving http://127.0.0.1:8765/", flush=True)
+    if not KUZU_OK:
+        print("WARN: 当前解释器未找到 kuzu，图引擎将不可用；建议用 .venv\\Scripts\\python.exe 启动", flush=True)
+    try:
+        srv = ConsoleServer(("127.0.0.1", 8765), Handler)
+    except OSError as e:
+        print("端口 8765 已被占用（可能已有控制台在运行）: %s" % e, flush=True)
+        raise SystemExit(2)
+    print("serving http://127.0.0.1:8765/ (pid=%d, python=%s, kuzu=%s)" % (
+        os.getpid(), sys.executable, _kuzu_version()), flush=True)
     srv.serve_forever()

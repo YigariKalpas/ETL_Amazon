@@ -162,7 +162,9 @@ function renderSummary(){
   const d=state.data;
   const el=document.getElementById('summary');const ch=document.getElementById('datachart');
   if(!d||d.error){el.textContent=d&&d.error?('执行失败：'+d.error):'尚无结果';ch.innerHTML='';return;}
-  el.innerHTML='查询 <b>'+d.query+'</b> ｜ 引擎 <b>'+d.engine+'</b> ｜ 返回 <b>'+d.returned+'</b> / 共 <b>'+d.total+'</b> 行 ｜ 耗时 <b>'+d.ms.toLocaleString()+' ms</b>'+(d.note?'（'+esc(d.note)+'）':'');
+  const returned=(d.returned!==undefined?d.returned:d.rows.length);
+  const total=(d.total!==undefined?d.total:d.rows.length);
+  el.innerHTML='查询 <b>'+esc(d.query)+'</b> ｜ 引擎 <b>'+esc(d.engine)+'</b> ｜ 返回 <b>'+returned+'</b> / 共 <b>'+total+'</b> 行 ｜ 耗时 <b>'+(d.ms||0).toLocaleString()+' ms</b>'+(d.note?'（'+esc(d.note)+'）':'');
   // 数值列自动取前 15 行画小图（扩大采样后只看最大值，避免长尾挤压）
   let ci=-1;
   for(let i=d.cols.length-1;i>=0;i--){
@@ -171,7 +173,9 @@ function renderSummary(){
   if(ci<0||d.rows.length<2){ch.innerHTML='';return;}
   const top=d.rows.slice().sort((a,b)=>(b[ci]??-1)-(a[ci]??-1)).slice(0,15);
   const mx=Math.max(...top.map(r=>r[ci]||0),1);
-  const label=r=>{const i=d.cols.findIndex((c,j)=>j!==ci);return i>=0?String(r[i]??'').slice(0,26):'';};
+  // 标签用所有非数值列拼接（Q07 的 actor 与 director 都要展示，否则同名标签无法区分）
+  const labelIdx=d.cols.map((c,j)=>j).filter(j=>j!==ci&&d.rows.slice(0,10).every(r=>typeof r[j]==='string'));
+  const label=r=>labelIdx.length?labelIdx.map(j=>String(r[j]??'')).filter(Boolean).join(' → ').slice(0,30):String(r[0]??'').slice(0,26);
   ch.innerHTML='<svg class="chart-svg" width="100%" height="'+(top.length*22)+'">'+top.map((r,i)=>{
     const w=Math.max(2,Math.round(280*(r[ci]||0)/mx));
     return '<text x="0" y="'+(i*22+15)+'" font-size="11" fill="#334155">'+esc(label(r))+'</text>'+
@@ -231,22 +235,34 @@ function setBusy(b){
   const meta=document.getElementById('meta');
   if(b)meta.innerHTML='<span class="spin"></span>执行中…';
 }
+let REQ_SEQ=0;
 async function run(engine,silent){
   const qid=document.getElementById('qid').value;
   const limit=document.getElementById('limit').value;
+  const my=++REQ_SEQ;
   showErr('');if(!silent)setBusy(true);
   try{
-    const r=await fetch('/api/query?qid='+encodeURIComponent(qid)+'&engine='+encodeURIComponent(engine)+'&limit='+limit+'&offset=0');
-    const d=await r.json();
-    if(d.error){showErr(qid+' / '+engine+' 失败：'+d.error);if(!silent){document.getElementById('meta').textContent='执行失败';setBusy(false);}return;}
-    state.ms[engine]=d.ms;
+    const resp=await fetch('/api/query?qid='+encodeURIComponent(qid)+'&engine='+encodeURIComponent(engine)+'&limit='+limit+'&offset=0');
+    const text=await resp.text();
+    let d;
+    try{d=JSON.parse(text);}catch(_){throw new Error('服务端返回非 JSON（HTTP '+resp.status+'），请检查控制台服务是否为新版本进程');}
+    if(my<REQ_SEQ)return;  // 丢弃过期的响应，避免多次点击互相覆盖
+    if(d.error){showErr(qid+' / '+engine+' 失败：'+d.error);document.getElementById('meta').textContent='执行失败：'+d.error;return;}
+    const returned=(d.returned!==undefined?d.returned:(d.rows?d.rows.length:0));
+    const total=(d.total!==undefined?d.total:(d.rows?d.rows.length:0));
+    d.returned=returned;d.total=total;
+    state.ms[engine]=d.ms||0;
     state.data=d;state.page=1;state.filter='';document.getElementById('filter').value='';
-    document.getElementById('meta').textContent=qid+' · '+state.queries[qid].name+' ｜ '+engine+' ｜ 返回 '+d.returned+' / 共 '+d.total+' 行 ｜ 耗时 '+d.ms.toLocaleString()+' ms'+(d.note?'（'+d.note+'）':'');
-    renderTiming();renderSummary();renderTable();
+    const qname=(state.queries[qid]&&state.queries[qid].name)||qid;
+    document.getElementById('meta').textContent=qid+' · '+qname+' ｜ '+engine+' ｜ 返回 '+returned+' / 共 '+total+' 行 ｜ 耗时 '+(d.ms||0).toLocaleString()+' ms'+(d.note?'（'+d.note+'）':'');
+    try{renderTiming();}catch(e){console.error(e);}
+    try{renderSummary();}catch(e){console.error(e);document.getElementById('summary').textContent='渲染摘要失败：'+e;}
+    try{renderTable();}catch(e){console.error(e);document.getElementById('tblinfo').textContent='渲染表格失败：'+e;}
   }catch(e){showErr('请求失败：'+e);}
-  if(!silent)setBusy(false);
+  finally{if(!silent)setBusy(false);}
 }
 async function runAll(){
+  showErr('');
   for(const eng of ['sqlite','graph','spark']){await run(eng,true);}
   renderTiming();
 }
