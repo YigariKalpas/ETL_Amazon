@@ -20,6 +20,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import site
 import sqlite3
 import sys
@@ -265,18 +266,19 @@ SPARK_MS = load_spark()
 
 
 def apply_limit(text, limit):
-    """让 TOP N 查询的行数由请求参数控制（扩大采样：默认 200，最大 5000）。"""
+    """行数控制：limit<=0 表示全量（去掉 SQL/cypher 末尾的 LIMIT N）；否则替换为请求的 limit。"""
     if not text:
         return text
-    if "{limit}" in text:
-        return text.replace("{limit}", str(limit))
     s = text.rstrip()
-    low = s.lower()
-    if low.endswith("limit 20"):
+    if "{limit}" in s:
+        return s.replace("{limit}", str(limit)) if limit > 0 else re.sub(r"\s+limit\s+\{limit\}\s*$", "", s, flags=re.I)
+    if limit <= 0:
+        return re.sub(r"\s+limit\s+\d+\s*$", "", s, flags=re.I)
+    if s.lower().endswith("limit 20"):
         return s[:-len("LIMIT 20")] + "LIMIT %d" % limit
-    if low.endswith("limit 50"):
+    if s.lower().endswith("limit 50"):
         return s[:-len("LIMIT 50")] + "LIMIT %d" % limit
-    return text
+    return s
 
 
 def run_sqlite(qid, retries=3, limit=200):
@@ -350,11 +352,14 @@ class Handler(BaseHTTPRequestHandler):
                 q = parse_qs(u.query)
                 qid = (q.get("qid") or ["Q07"])[0]
                 engine = (q.get("engine") or ["sqlite"])[0]
-                try:
-                    limit = int((q.get("limit") or ["200"])[0])
-                except ValueError:
-                    limit = 200
-                limit = max(1, min(limit, 5000))
+                raw_limit = (q.get("limit") or ["0"])[0]
+                if raw_limit in ("0", "all", "full", ""):
+                    limit = 0          # 0 = 全量（控制台默认）
+                else:
+                    try:
+                        limit = max(1, min(int(raw_limit), 5000))
+                    except ValueError:
+                        limit = 0
                 offset = 0
                 try:
                     offset = max(0, int((q.get("offset") or ["0"])[0]))
@@ -387,7 +392,7 @@ class Handler(BaseHTTPRequestHandler):
                     payload["total"] = len(all_rows)
                     payload["limit"] = limit
                     payload["offset"] = offset
-                    payload["rows"] = all_rows[offset:offset + limit]
+                    payload["rows"] = all_rows[offset:] if limit <= 0 else all_rows[offset:offset + limit]
                     payload["returned"] = len(payload["rows"])
                     payload["sql"] = QUERIES[qid]["sql"]
                     payload["cypher"] = QUERIES[qid]["cypher"]

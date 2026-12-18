@@ -66,7 +66,7 @@ def sample_params(conn):
         "source_record_id": one("SELECT source_record_id FROM field_assertion LIMIT 1"),
         "person_id": one("SELECT person_id FROM person_alias LIMIT 1"),
         "review_id": one("SELECT review_id FROM review LIMIT 1"),
-        "limit": 50,
+        "limit": -1,        # 全量：不再对 :limit 参数抽样（SQLite 中 LIMIT -1 = 不限行）
     }
 
 

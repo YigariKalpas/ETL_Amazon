@@ -160,7 +160,7 @@ class SparkEngine:
             t0 = time.time()
             df = spark.sql(sql2)
             cols = list(df.columns)
-            rows = df.limit(int(limit)).collect()
+            rows = df.collect() if (not limit or limit <= 0) else df.limit(int(limit)).collect()
             ms = int((time.time() - t0) * 1000)
         data = [[self._cell(v) for v in r] for r in rows]
         note = "Spark 实时执行（local[2]）"

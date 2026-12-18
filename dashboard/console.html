@@ -61,22 +61,13 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <div class="row">
       <label for="qid">查询</label>
       <select id="qid"></select>
-      <label for="limit">采样行数</label>
-      <select id="limit">
-        <option value="20">20</option>
-        <option value="50">50</option>
-        <option value="100">100</option>
-        <option value="200" selected>200</option>
-        <option value="500">500</option>
-        <option value="5000">全部</option>
-      </select>
       <button id="b-sqlite" onclick="run('sqlite')">SQLite</button>
       <button id="b-graph" onclick="run('graph')">图 Cypher</button>
       <button id="b-spark" onclick="run('spark')">Spark(实时)</button>
       <button class="ghost" onclick="runAll()">三存储对比</button>
       <button class="ghost mini" onclick="toggleSql()">查看 SQL / Cypher</button>
     </div>
-    <div class="meta" id="meta">选择查询后点击引擎执行。Q07 已排除“同一人兼任演员与导演”；年份类查询区分三种语义：上映年（Q01，仅已核实）、商品发售年（Q11）、推断上界年（Q12，仅上界）；Q17/Q21 属全表聚合，需 20 秒级。Spark 为实时执行（local[2]），首次查询需启动会话约 50 秒并缓存 CSV 视图，之后毫秒–秒级；血缘/治理表未装载到 Spark，请用 SQLite 查看。</div>
+    <div class="meta" id="meta">选择查询后点击引擎执行，<b>所有查询均返回全量结果</b>（不再抽样，表格按每页 50 行分页展示）。Q07 已排除“同一人兼任演员与导演”；年份类查询区分三种语义：上映年（Q01，仅已核实）、商品发售年（Q11）、推断上界年（Q12，仅上界）；Q10/Q17/Q21 属全表聚合，需 10–25 秒级。Spark 为实时执行（local[2]），首次查询需启动会话约 50 秒并缓存 CSV 视图；血缘/治理表未装载到 Spark，请用 SQLite 查看。</div>
     <div class="err" id="err"></div>
     <pre class="sql" id="sqlbox" style="display:none"></pre>
   </div>
@@ -129,9 +120,11 @@ async function loadQueries(){
   state.queries=d;
   const groups={'Q':'基准 Q01–Q22','R':'结果查询 R5','L':'血缘 L1','G':'图 G11'};
   const sel=document.getElementById('qid');
+  const numId=k=>parseInt(String(k).replace(/\D/g,''),10)||0;
   let html='';
   for(const g of Object.keys(groups)){
-    const items=Object.entries(d).filter(([k])=>k.startsWith(g));
+    const items=Object.entries(d).filter(([k])=>k.startsWith(g))
+      .sort((a,b)=>numId(a[0])-numId(b[0]));
     if(!items.length)continue;
     html+='<optgroup label="'+groups[g]+'">'+items.map(([k,v])=>
       '<option value="'+k+'">'+k+' · '+esc(v.name)+'</option>').join('')+'</optgroup>';
@@ -166,7 +159,7 @@ function renderSummary(){
   const returned=(d.returned!==undefined?d.returned:d.rows.length);
   const total=(d.total!==undefined?d.total:d.rows.length);
   el.innerHTML='查询 <b>'+esc(d.query)+'</b> ｜ 引擎 <b>'+esc(d.engine)+'</b> ｜ 返回 <b>'+returned+'</b> / 共 <b>'+total+'</b> 行 ｜ 耗时 <b>'+(d.ms||0).toLocaleString()+' ms</b>'+(d.note?'（'+esc(d.note)+'）':'');
-  // 数值列自动取前 15 行画小图（扩大采样后只看最大值，避免长尾挤压）
+  // 数值列自动取前 15 行画小图（全量结果只画最大值 Top15，避免长尾挤压）
   let ci=-1;
   for(let i=d.cols.length-1;i>=0;i--){
     if(d.rows.slice(0,10).every(r=>r[i]===null||typeof r[i]==='number')){ci=i;break;}
@@ -239,11 +232,10 @@ function setBusy(b){
 let REQ_SEQ=0;
 async function run(engine,silent){
   const qid=document.getElementById('qid').value;
-  const limit=document.getElementById('limit').value;
   const my=++REQ_SEQ;
   showErr('');if(!silent)setBusy(true);
   try{
-    const resp=await fetch('/api/query?qid='+encodeURIComponent(qid)+'&engine='+encodeURIComponent(engine)+'&limit='+limit+'&offset=0');
+    const resp=await fetch('/api/query?qid='+encodeURIComponent(qid)+'&engine='+encodeURIComponent(engine)+'&limit=0');
     const text=await resp.text();
     let d;
     try{d=JSON.parse(text);}catch(_){throw new Error('服务端返回非 JSON（HTTP '+resp.status+'），请检查控制台服务是否为新版本进程');}
