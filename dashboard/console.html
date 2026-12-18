@@ -130,8 +130,21 @@ async function loadQueries(){
       '<option value="'+k+'">'+k+' · '+esc(v.name)+'</option>').join('')+'</optgroup>';
   }
   sel.innerHTML=html;sel.value='Q07';
-  sel.onchange=()=>{state.data=null;state.sort={col:null,dir:1};state.page=1;renderTable();renderSummary();renderSql();};
+  sel.onchange=()=>{clearRound();renderSql();};
+  DEFAULT_META=document.getElementById('meta').textContent.trim();
   renderSql();
+}
+let DEFAULT_META=document.getElementById('meta') ? document.getElementById('meta').textContent : '';
+function clearRound(){
+  // 切换查询时清空上一轮的全部结果（表格、摘要、数据小图、耗时对比、错误、筛选框）
+  REQ_SEQ++;
+  state.data=null;state.ms={};state.sort={col:null,dir:1};state.page=1;state.filter='';
+  const f=document.getElementById('filter');if(f)f.value='';
+  showErr('');
+  const meta=document.getElementById('meta');if(meta)meta.textContent=DEFAULT_META;
+  try{renderTiming();}catch(e){}
+  try{renderSummary();}catch(e){}
+  try{renderTable();}catch(e){}
 }
 function renderSql(){
   const box=document.getElementById('sqlbox');

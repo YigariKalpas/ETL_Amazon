@@ -58,7 +58,7 @@ EDITION_RE = re.compile(
     r"criterion|import|region\s*\d|ntsc|pal|box\s*set|boxed\s*set|series\s*box|gift\s*set)\b", re.I)
 BRACKET_RE = re.compile(r"[\[\(\{][^\]\)\}]*[\]\)\}]")
 PUNCT_RE = re.compile(r"[^0-9a-z\u4e00-\u9fff ]+")
-YEAR_RE = re.compile(r"[\[\(](19\d{2}|20\d{2})[\]\)]")
+YEAR_RE = re.compile(r"[\[\(]\s*(19\d{2}|20\d{2})\s*[\]\)]")   # 容忍 "( 1990 )" 这类带空格的写法
 SERIES_RE = re.compile(r"(?i)\b(season\s*\d+|vol\.?\s*\d+|volume\s*\d+|episode\s*\d+|ep\.?\s*\d+)\b")
 
 

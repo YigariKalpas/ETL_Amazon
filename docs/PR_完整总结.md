@@ -219,3 +219,12 @@ F2 载体语言、G3 评分分布、G4 helpfulness 分布、H2 分类内 Top3 �
 **重建校验**：目标层 `--from 12` 重建（17.26 GB，verify 11/11 通过），表级 45 条断言全 PASS。
 写明语义、参数、输出、口径、覆盖度与执行方式；`sql/app_queries.sql`、`sql/required_queries.sql` 与 `dashboard/server.py` 同步扩充
 （控制台新增 Q02/Q03/Q11/Q12/Q13/R5/L1）。
+### 11.3 控制台交互与年份口径说明（2026-12-18）
+
+- 切换查询时清空上一轮结果：表格、摘要、数据小图、耗时对比条、错误横幅、筛选框全部重置，
+  并让在途请求失效（REQ_SEQ++），避免旧查询结果残留造成误读。
+- 年份统计（Q01/A1）偏少的说明写入 `docs/查询规范.md §1.1`：数据库未损坏，已识别作品 165,695 部，
+  但 `movie.release_year` 只能来自标题年份证据（覆盖 1,730 部 / 1.04%）；`release_date.value_year` 为 0（未接外部源），
+  最早评论时间只入 `inferred_bound_*`，商品发售日只作 edition 维度（125,469 条 / 101 年）。
+- 修复 `movie_entities.YEAR_RE` 不识别 `( 1990 )` 带空格写法的问题（补回 5 部作品年份），
+  并同步更新 staging entities 与目标库，重新生成交付状态快照。
