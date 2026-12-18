@@ -146,7 +146,7 @@ python warehouse/bench/build_dashboard.py       # 生成 dashboard/warehouse_com
 | 存储设计说明 | docs/数据存储设计说明.md | 三存储协同、逻辑/物理模型、优化、适用性、测试 |
 | 主报告增补 | docs/主报告.md（21–25 章） | 三存储、性能对比、治理/血缘、测试、查询程序 |
 | 答辩 PPT | docs/答辩PPT.pptx（14 页） | 架构、模型、基准、优化、治理、分工 |
-| 查询控制台 | dashboard/server.py + console.html | 页面内执行 SQLite/图 Cypher（Spark 取预跑），返回耗时并画图 |
+| 查询控制台 | dashboard/server.py + spark_engine.py + console.html | 页面内执行 SQLite / 图 Cypher / Spark SQL（实时执行，按需启动会话），返回耗时并画图 |
 ## 11. 2026-12-09 增补（人名清洗重建 / Q07 口径修正 / 控制台重做）
 
 **问题**：Q07（演员-导演合作）结果中 actor 与 director 大量同名，不符合常理。
@@ -175,7 +175,7 @@ python warehouse/bench/build_dashboard.py       # 生成 dashboard/warehouse_com
 **控制台重做**：`dashboard/server.py` 改为 QUERIES 注册表（Q01/Q04–Q10/G11，SQL 与 Cypher 成对维护，缺失侧返回明确提示），
 新增 `/api/health`、`/api/queries`、`/api/query?qid=&engine=sqlite|graph|spark`；
 `dashboard/console.html` 重写为：查询下拉 + 三引擎按钮 + 三存储对比 + 错误横幅 + 耗时条形图 + 结果表（最多 20 行）。
-SQLite 只读连接并重试 3 次（busy_timeout 180s），图引擎每次请求新建 Kuzu 连接，Spark 读取 `results_spark.csv` 预跑结果。
+SQLite 只读连接并重试 3 次（busy_timeout 180s），图引擎每次请求新建 Kuzu 连接，Spark 由 `dashboard/spark_engine.py` 按需启动会话后实时执行。
 
 启动：`.venv\Scripts\python.exe dashboard\server.py`，访问 http://127.0.0.1:8765/
 

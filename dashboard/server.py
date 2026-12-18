@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""查询控制台服务：同一组查询在 SQLite / 图(Cypher) / Spark(预跑) 上执行并计时。
+"""查询控制台服务：同一组查询在 SQLite / 图(Cypher) / Spark(实时) 上执行并计时。
 
 启动：.venv\\Scripts\\python.exe dashboard/server.py
 访问：http://127.0.0.1:8765/
@@ -57,6 +57,27 @@ def _ensure_kuzu():
 
 
 KUZU_OK = _ensure_kuzu()
+
+_SPARK = None
+
+
+def get_spark():
+    """按需初始化 Spark 引擎（首次查询时启动会话并载入视图，之后复用）。"""
+    global _SPARK
+    if _SPARK is None:
+        from spark_engine import SparkEngine
+        _SPARK = SparkEngine()
+    return _SPARK
+
+
+def spark_info():
+    if _SPARK is None:
+        return {"mode": "live", "session": False, "startup_ms": None, "tables": {}, "error": None}
+    try:
+        return _SPARK.info()
+    except Exception as e:
+        return {"mode": "live", "session": False, "startup_ms": None, "tables": {},
+                "error": str(e)[:160]}
 
 
 def _kuzu_version():
@@ -317,7 +338,8 @@ class Handler(BaseHTTPRequestHandler):
                 info = {"db_exists": os.path.isfile(DB),
                         "db_mb": round(os.path.getsize(DB) / 1e6, 1) if os.path.isfile(DB) else 0,
                         "kuzu_exists": os.path.exists(KUZU_DB),
-                        "spark_cached": len(SPARK_MS),
+                        "spark_cached": len(SPARK_MS),   # 兼容旧字段：基准预跑条数（仅参考）
+                        "spark": spark_info(),
                         "kuzu_module": bool(KUZU_OK),
                         "kuzu_version": _kuzu_version(),
                         "python": sys.executable,
@@ -353,9 +375,12 @@ class Handler(BaseHTTPRequestHandler):
                         cols, rows, ms = run_graph(qid, limit=limit)
                         payload = {"query": qid, "engine": "graph", "cols": cols, "rows": rows, "ms": ms}
                     elif engine == "spark":
-                        ms = SPARK_MS.get(qid)
-                        payload = {"query": qid, "engine": "spark", "cols": ["elapsed_ms"],
-                                   "rows": [[ms]], "ms": ms, "note": "Spark 为基准预跑结果"}
+                        if not QUERIES[qid]["sql"]:
+                            raise ValueError("该查询没有 SQL 版本（图原生查询请用图引擎）")
+                        spark_sql = apply_limit(QUERIES[qid]["sql"], limit)
+                        cols, rows, ms, note = get_spark().run(spark_sql, limit=limit)
+                        payload = {"query": qid, "engine": "spark", "cols": cols, "rows": rows,
+                                   "ms": ms, "note": note}
                     else:
                         raise ValueError("未知引擎")
                     all_rows = payload.get("rows") or []

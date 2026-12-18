@@ -72,11 +72,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       </select>
       <button id="b-sqlite" onclick="run('sqlite')">SQLite</button>
       <button id="b-graph" onclick="run('graph')">图 Cypher</button>
-      <button id="b-spark" onclick="run('spark')">Spark(预跑)</button>
+      <button id="b-spark" onclick="run('spark')">Spark(实时)</button>
       <button class="ghost" onclick="runAll()">三存储对比</button>
       <button class="ghost mini" onclick="toggleSql()">查看 SQL / Cypher</button>
     </div>
-    <div class="meta" id="meta">选择查询后点击引擎执行。Q07 已排除“同一人兼任演员与导演”；年份类查询区分三种语义：上映年（Q01，仅已核实）、商品发售年（Q11）、推断上界年（Q12，仅上界）；Q17/Q21 属全表聚合，需 20 秒级。</div>
+    <div class="meta" id="meta">选择查询后点击引擎执行。Q07 已排除“同一人兼任演员与导演”；年份类查询区分三种语义：上映年（Q01，仅已核实）、商品发售年（Q11）、推断上界年（Q12，仅上界）；Q17/Q21 属全表聚合，需 20 秒级。Spark 为实时执行（local[2]），首次查询需启动会话约 50 秒并缓存 CSV 视图，之后毫秒–秒级；血缘/治理表未装载到 Spark，请用 SQLite 查看。</div>
     <div class="err" id="err"></div>
     <pre class="sql" id="sqlbox" style="display:none"></pre>
   </div>
@@ -119,7 +119,8 @@ async function loadHealth(){
     const chips=[];
     chips.push('<span class="chip'+(h.db_exists?'':' bad')+'">target.db '+(h.db_mb?Math.round(h.db_mb)+' MB':'缺失')+'</span>');
     chips.push('<span class="chip'+(h.kuzu_exists&&h.kuzu_module?'':' bad')+'">Kuzu '+(h.kuzu_exists&&h.kuzu_module?'就绪':'缺失')+'</span>');
-    chips.push('<span class="chip">Spark 预跑 '+h.spark_cached+' 条</span>');
+    const sp=h.spark||{};
+    chips.push('<span class="chip">Spark 实时'+(sp.session?'（会话已启动）':'（按需启动，首次约 50s）')+'</span>');
     document.getElementById('chips').innerHTML=chips.join('');
   }catch(e){document.getElementById('chips').innerHTML='<span class="chip bad">服务未响应</span>';}
 }

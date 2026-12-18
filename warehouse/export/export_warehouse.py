@@ -31,6 +31,8 @@ SIMPLE = {
                      "condition, confidence, inferred_bound_date, inferred_bound_year FROM release_date"),
     "product_classification": ("SELECT product_id, classification, labels, review_required, rule_id, "
                                "strength, collection_status FROM product_classification"),
+    # 控制台 Spark 引擎实时查询需要（R5/Q22 等），与 movie_rating 表同口径
+    "movie_rating": ("SELECT movie_id, review_count_deduped, avg_score, rule_version FROM movie_rating"),
 }
 
 
