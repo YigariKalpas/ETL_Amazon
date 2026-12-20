@@ -118,8 +118,8 @@ def main():
              '<div class="card"><span>success / 合格页</span><b>227,322 / 211,813</b></div>'
              '<div class="card"><span>评论</span><b>7,124,506</b></div>'
              '<div class="card"><span>作品 / 版本</span><b>165,695 / 195,256</b></div>'
-             '<div class="card"><span>人物 / 演职员关系</span><b>80,477 / 211,541</b></div>'
-             '<div class="card"><span>图节点 / 关系</span><b>441,428 / 405,648</b></div>'
+             '<div class="card"><span>人物 / 演职员关系</span><b>80,444 / 211,110</b></div>'
+             '<div class="card"><span>图节点 / 关系</span><b>441,395 / 405,217</b></div>'
              '</div>')
     h.append('<h2>查询耗时（毫秒，越低越好）</h2>')
     h.append('<div class="tools"><label>筛选</label>'

@@ -36,6 +36,9 @@ DB = r"E:\ETL_Amazon\data\crawler\products.sqlite"
 OUT_DIR = r"E:\ETL_Amazon\data\staging\product_pages"
 
 RE_TITLE = re.compile(r'<span[^>]*id="productTitle"[^>]*>(.*?)</span>', re.S | re.I)
+# 部分页面模板没有 productTitle 节点（约 251 页），退回用 <title> 兜底：
+#   "Amazon.com: Timecop [DVD] : Jean-Claude Van Damme, ... : Movies & TV" -> "Timecop [DVD]"
+RE_HTML_TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
 RE_BYLINE = re.compile(r'id="bylineInfo"[^>]*>(.*?)</div>', re.S | re.I)
 RE_CRUMB_BLOCK = re.compile(r'id="wayfinding-breadcrumbs_feature_div"(.*?)</ul>', re.S | re.I)
 RE_CRUMB_A = re.compile(r"<a[^>]*>(.*?)</a>", re.S | re.I)
@@ -73,6 +76,20 @@ def clean(s: str) -> str:
         s = s.replace(a, b)
     s = s.replace("\u200f", "").replace("\u200e", "")
     return re.sub(r"\s+", " ", s).strip()
+
+
+def title_from_html_title(txt: str):
+    """从 <title> 抽取产品标题（仅当 productTitle 缺失时使用）。"""
+    m = RE_HTML_TITLE.search(txt or "")
+    if not m:
+        return None
+    s = clean(m.group(1))
+    s = re.sub(r"(?i)^\s*amazon\.(com|co\.uk|ca|de|fr)\s*[:：]\s*", "", s)
+    s = re.split(r"\s+:\s+", s, maxsplit=1)[0].strip()
+    s = re.sub(r"\s*[:：]\s*$", "", s).strip()
+    if not s or s.lower() in ("amazon", "amazon.com"):
+        return None
+    return s
 
 
 def norm_title(t: str) -> str:
@@ -141,7 +158,7 @@ def parse_snapshot(path: str, asin: str) -> dict:
         raise BadSnapshot("%s: %s" % (type(exc).__name__, exc))
     txt = raw.decode("utf-8", "replace")
 
-    title_raw = clean(RE_TITLE.search(txt).group(1)) if RE_TITLE.search(txt) else None
+    title_raw = clean(RE_TITLE.search(txt).group(1)) if RE_TITLE.search(txt) else title_from_html_title(txt)
     byline = clean(RE_BYLINE.search(txt).group(1)) if RE_BYLINE.search(txt) else None
 
     crumbs: list[str] = []

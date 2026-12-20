@@ -32,6 +32,15 @@ MONONYM_ALLOW = {"cher", "madonna", "beyonce", "prince", "sting", "bono", "emine
 
 TOKEN_RE = re.compile(r"^[A-Za-z][A-Za-z.'\-]*$")
 
+# 占位短语：Artist Not Provided / Not Applicable / Various Artists / by Various / Various <群体>
+# （2026-12-18 补充：此前漏掉的 31 个占位人物会污染演员/导演统计）
+PLACEHOLDER_RE = re.compile(
+    r"^(?:"
+    r"not provided|not applicable|not specified|no artist listed|"
+    r"(?:artist|artists|actors|actor|director|directors)\s+not\s+provided|"
+    r"by\s+various|various(?:\s|/|$)"
+    r")", re.I)
+
 
 def norm_name(raw: str) -> str:
     return " ".join((raw or "").replace("\u00a0", " ").split())
@@ -44,6 +53,8 @@ def is_valid_person(raw: str) -> bool:
         return False
     low = s.lower().strip(" .,")
     if low in PLACEHOLDERS:
+        return False
+    if PLACEHOLDER_RE.match(s):
         return False
     if low.startswith("http") or "@" in s:
         return False
